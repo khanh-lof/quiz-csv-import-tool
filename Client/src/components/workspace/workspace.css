@@ -195,3 +195,109 @@
     cursor: pointer;
   }
 }
+
+/* Who is logged in, just above the logout item: a plain person icon inside the app's pink→blue ring. */
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 12px;
+  padding: 12px 4px 10px;
+  border-top: 1px solid var(--qt-border);
+}
+
+.account.collapsed {
+  justify-content: center;
+  margin: 0 8px;
+  padding-inline: 0;
+}
+
+.account-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: linear-gradient(var(--qt-accent-soft), var(--qt-accent-soft)) padding-box,
+  var(--qt-gradient) border-box;
+  color: var(--qt-accent-ink);
+  font-size: 17px;
+}
+
+.account-name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--qt-font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--qt-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Logging out, or downloading a page that is loaded lazily, veils the whole workspace, menu included, so nothing
+   can be clicked meanwhile. The ring turns around the avatar while logging out, around the logo while loading. */
+.workspace-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1002;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 240, 247, 0.72);
+  backdrop-filter: blur(6px);
+  animation: veil-in 0.2s ease-out;
+}
+
+@property --ring-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.overlay-ring {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 4px solid transparent;
+  border-radius: 50%;
+  background: linear-gradient(var(--qt-sheet), var(--qt-sheet)) padding-box,
+  conic-gradient(from var(--ring-angle), var(--qt-accent-dark), var(--qt-blue) 45%, transparent 75%, var(--qt-accent-dark)) border-box;
+  box-shadow: var(--qt-card-shadow);
+  color: var(--qt-accent-ink);
+  font-size: 32px;
+  overflow: hidden;
+  animation: ring-turn 0.9s linear infinite;
+}
+
+/* The logo's lettering is unreadable this small, so it is scaled up until only the bulb shows in the ring. */
+.overlay-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  transform: scale(1.9);
+  transform-origin: 50% 38%;
+}
+
+
+@keyframes ring-turn {
+  to {
+    --ring-angle: 360deg;
+  }
+}
+
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-overlay,
+  .overlay-ring {
+    animation: none;
+  }
+}

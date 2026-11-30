@@ -30,6 +30,8 @@ export const app = {
     navPlayGame: 'Chơi game',
     navAssignments: 'Bài đã giao',
     logout: 'Đăng xuất',
+    loggingOut: 'Đang đăng xuất…',
+    loadingPage: 'Đang tải trang…',
     login: 'Đăng nhập'
   },
   usageGuide: {

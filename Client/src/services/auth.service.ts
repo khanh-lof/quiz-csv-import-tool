@@ -29,6 +29,22 @@ export class AuthService {
     return !!this.accessToken;
   }
 
+  // The access token's "sub" claim. The token is only read here, never verified: the server does that.
+  username(): string | null {
+    const payload = this.accessToken?.split('.')[1];
+    if (!payload) {
+      return null;
+    }
+    try {
+      const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+      const claims = JSON.parse(new TextDecoder().decode(bytes));
+      return typeof claims.sub === 'string' ? claims.sub : null;
+    } catch {
+      return null;
+    }
+  }
+
   login(username: string, password: string) {
     return this.http.post<any>(
       `${this.baseUrl}/login`,

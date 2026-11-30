@@ -8,9 +8,18 @@ import {
   signal
 } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  Router,
+  RouteConfigLoadEnd,
+  RouteConfigLoadStart,
+  RouterLink,
+  RouterOutlet
+} from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, filter, map, of } from 'rxjs';
+import { catchError, filter, finalize, map, of } from 'rxjs';
 import { NzBreadCrumbComponent, NzBreadCrumbItemComponent } from 'ng-zorro-antd/breadcrumb';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzMenuDirective, NzMenuItemComponent, NzSubMenuComponent } from 'ng-zorro-antd/menu';
@@ -104,6 +113,9 @@ export function breadcrumbFor(url: string): Crumb[] {
   return [];
 }
 
+// A page whose code is already downloaded opens faster than this, so the overlay never flashes for it.
+const PAGE_LOADING_DELAY_MS = 200;
+
 const COLLAPSED_STORAGE_KEY = 'workspace-nav-collapsed';
 // Below this width the side menu starts collapsed, and opening it lays it over the page instead of beside it.
 const NARROW_QUERY = '(max-width: 767px)';
@@ -150,6 +162,9 @@ export class Workspace {
 
   protected readonly narrow = matchMedia(NARROW_QUERY).matches;
   protected readonly collapsed = signal(this.narrow || this.storedCollapsed());
+  protected readonly loggingOut = signal(false);
+  protected readonly pageLoading = signal(false);
+  private pageLoadingTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     // The phone's menu drawer covers the page, so it must not stay open over the page that Back or Forward brings.
@@ -161,6 +176,20 @@ export class Workspace {
         this.collapsed.set(true);
       }
     });
+
+    // Only the download of a lazy page is waited on: the guards run outside it, so the overlay never covers the
+    // unsaved-changes confirmation.
+    this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event instanceof RouteConfigLoadStart) {
+        clearTimeout(this.pageLoadingTimer);
+        this.pageLoadingTimer = setTimeout(() => this.pageLoading.set(true), PAGE_LOADING_DELAY_MS);
+      } else if (event instanceof RouteConfigLoadEnd || event instanceof NavigationEnd
+        || event instanceof NavigationCancel || event instanceof NavigationError) {
+        clearTimeout(this.pageLoadingTimer);
+        this.pageLoading.set(false);
+      }
+    });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.pageLoadingTimer));
   }
 
   // The router puts a mode's page on screen before its first change detection, which runs a task later.
@@ -198,13 +227,22 @@ export class Workspace {
     return this.authService.hasAccessToken();
   }
 
+  protected username(): string | null {
+    return this.authService.username();
+  }
+
   protected login(): void {
     goToLogin(this.router);
   }
 
   protected logout(): void {
+    if (this.loggingOut()) {
+      return;
+    }
+    this.loggingOut.set(true);
     this.authService.logout().pipe(
       catchError(() => of(null)),
+      finalize(() => this.loggingOut.set(false)),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(() => {
       // The AI and assignment pages need a login, so fall back to the table that works anonymously.

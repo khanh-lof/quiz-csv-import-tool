@@ -43,11 +43,26 @@
 
       <!-- The account action sits at the foot of the menu. The table works anonymously,
            so logging in is optional; the AI pages ask for it on their own. -->
+      @if (isLoggedIn() && username(); as name) {
+        <div [attr.title]="collapsed() ? name : null" [class.collapsed]="collapsed()" class="account">
+          <span aria-hidden="true" class="account-avatar">
+            <nz-icon nzTheme="outline" nzType="user"/>
+          </span>
+          @if (!collapsed()) {
+            <span class="account-name">{{ name }}</span>
+          }
+        </div>
+      }
       <ul [nzInlineCollapsed]="collapsed()" [nzSelectable]="false" class="sidebar-foot" nz-menu nzMode="inline">
         @if (isLoggedIn()) {
-          <li (click)="logout()" nz-menu-item>
-            <nz-icon nzTheme="outline" nzType="logout"/>
-            <span>{{ 'app.workspace.logout' | msg }}</span>
+          <li (click)="logout()" [nzDisabled]="loggingOut()" nz-menu-item>
+            @if (loggingOut()) {
+              <nz-icon nzType="loading"/>
+              <span>{{ 'app.workspace.loggingOut' | msg }}</span>
+            } @else {
+              <nz-icon nzTheme="outline" nzType="logout"/>
+              <span>{{ 'app.workspace.logout' | msg }}</span>
+            }
           </li>
         } @else {
           <li (click)="login()" nz-menu-item>
@@ -94,3 +109,16 @@
     <router-outlet (activate)="onPageActivate()"/>
   </div>
 </div>
+
+@if (loggingOut() || pageLoading()) {
+  <div [attr.aria-label]="(loggingOut() ? 'app.workspace.loggingOut' : 'app.workspace.loadingPage') | msg" class="workspace-overlay"
+       role="status">
+    <span aria-hidden="true" class="overlay-ring">
+      @if (loggingOut()) {
+        <nz-icon nzTheme="outline" nzType="user"/>
+      } @else {
+        <img alt="" class="overlay-logo" height="56" ngSrc="logo.webp" width="56"/>
+      }
+    </span>
+  </div>
+}
