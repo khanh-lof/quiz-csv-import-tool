@@ -44,19 +44,30 @@
       <!-- The account action sits at the foot of the menu. The table works anonymously,
            so logging in is optional; the AI pages ask for it on their own. -->
       @if (isLoggedIn()) {
-        <!-- Collapsed, the name has no room: it moves to the avatar's tooltip and the logout button goes under it. -->
-        <div [class.collapsed]="collapsed()" class="account">
-          <span [attr.title]="collapsed() ? username() : null" aria-hidden="true" class="account-avatar">
-            <nz-icon nzTheme="outline" nzType="user"/>
-          </span>
-          @if (!collapsed()) {
+        @if (collapsed()) {
+          <!-- Collapsed, the avatar works like the menu's groups: hovering it opens a fly-out with the logout item. -->
+          <ul [nzInlineCollapsed]="true" [nzSelectable]="false" class="account-menu" nz-menu nzMode="inline">
+            <li [attr.title]="username()" [nzTitle]="username()" nz-submenu nzIcon="user">
+              <ul>
+                <li (click)="logout()" [nzDisabled]="loggingOut()" nz-menu-item>
+                  <nz-icon nzTheme="outline" nzType="logout"/>
+                  <span>{{ 'app.workspace.logout' | msg }}</span>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        } @else {
+          <div class="account">
+            <span aria-hidden="true" class="account-avatar">
+              <nz-icon nzTheme="outline" nzType="user"/>
+            </span>
             <span class="account-name">{{ username() }}</span>
-          }
-          <button (click)="logout()" [attr.aria-label]="'app.workspace.logout' | msg" [disabled]="loggingOut()"
-                  [title]="'app.workspace.logout' | msg" class="account-logout" type="button">
-            <nz-icon nzTheme="outline" nzType="logout"/>
-          </button>
-        </div>
+            <button (click)="logout()" [attr.aria-label]="'app.workspace.logout' | msg" [disabled]="loggingOut()"
+                    [title]="'app.workspace.logout' | msg" class="account-logout" type="button">
+              <nz-icon nzTheme="outline" nzType="logout"/>
+            </button>
+          </div>
+        }
       } @else {
         <ul [nzInlineCollapsed]="collapsed()" [nzSelectable]="false" class="sidebar-foot" nz-menu nzMode="inline">
           <li (click)="login()" nz-menu-item>

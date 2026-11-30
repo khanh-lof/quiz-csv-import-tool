@@ -197,7 +197,7 @@
 }
 
 /* Who is logged in, at the foot of the menu: a plain person icon inside the app's pink→blue ring, the name, and
-   the logout button at the end of the row. Collapsed, the avatar and the button stack in the 80px rail. */
+   the logout button at the end of the row. Collapsed, the avatar alone opens the logout fly-out (styles.css). */
 .account {
   display: flex;
   align-items: center;
@@ -205,13 +205,6 @@
   margin: 0 12px;
   padding: 12px 0 12px 4px;
   border-top: 1px solid var(--qt-border);
-}
-
-.account.collapsed {
-  flex-direction: column;
-  gap: 6px;
-  margin: 0 8px;
-  padding-inline: 0;
 }
 
 .account-logout {
@@ -229,10 +222,6 @@
   font-size: 16px;
   cursor: pointer;
   transition: color var(--qt-transition), background var(--qt-transition);
-}
-
-.account.collapsed .account-logout {
-  margin-left: 0;
 }
 
 .account-logout:hover {
