@@ -227,8 +227,8 @@ export class Workspace {
     return this.authService.hasAccessToken();
   }
 
-  protected username(): string | null {
-    return this.authService.username();
+  protected username(): string {
+    return this.authService.username() ?? '';
   }
 
   protected login(): void {

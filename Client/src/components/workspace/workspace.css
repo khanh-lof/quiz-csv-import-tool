@@ -196,20 +196,57 @@
   }
 }
 
-/* Who is logged in, just above the logout item: a plain person icon inside the app's pink→blue ring. */
+/* Who is logged in, at the foot of the menu: a plain person icon inside the app's pink→blue ring, the name, and
+   the logout button at the end of the row. Collapsed, the avatar and the button stack in the 80px rail. */
 .account {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0 12px;
-  padding: 12px 4px 10px;
+  padding: 12px 0 12px 4px;
   border-top: 1px solid var(--qt-border);
 }
 
 .account.collapsed {
-  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
   margin: 0 8px;
   padding-inline: 0;
+}
+
+.account-logout {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border: none;
+  border-radius: var(--qt-radius);
+  background: transparent;
+  color: var(--qt-text-muted);
+  font-size: 16px;
+  cursor: pointer;
+  transition: color var(--qt-transition), background var(--qt-transition);
+}
+
+.account.collapsed .account-logout {
+  margin-left: 0;
+}
+
+.account-logout:hover {
+  color: var(--qt-accent-ink);
+  background: var(--qt-accent-soft);
+}
+
+.account-logout:focus-visible {
+  outline: none;
+  box-shadow: var(--qt-focus-shadow);
+}
+
+.account-logout:disabled {
+  cursor: default;
 }
 
 .account-avatar {

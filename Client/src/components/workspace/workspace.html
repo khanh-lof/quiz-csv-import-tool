@@ -43,34 +43,28 @@
 
       <!-- The account action sits at the foot of the menu. The table works anonymously,
            so logging in is optional; the AI pages ask for it on their own. -->
-      @if (isLoggedIn() && username(); as name) {
-        <div [attr.title]="collapsed() ? name : null" [class.collapsed]="collapsed()" class="account">
-          <span aria-hidden="true" class="account-avatar">
+      @if (isLoggedIn()) {
+        <!-- Collapsed, the name has no room: it moves to the avatar's tooltip and the logout button goes under it. -->
+        <div [class.collapsed]="collapsed()" class="account">
+          <span [attr.title]="collapsed() ? username() : null" aria-hidden="true" class="account-avatar">
             <nz-icon nzTheme="outline" nzType="user"/>
           </span>
           @if (!collapsed()) {
-            <span class="account-name">{{ name }}</span>
+            <span class="account-name">{{ username() }}</span>
           }
+          <button (click)="logout()" [attr.aria-label]="'app.workspace.logout' | msg" [disabled]="loggingOut()"
+                  [title]="'app.workspace.logout' | msg" class="account-logout" type="button">
+            <nz-icon nzTheme="outline" nzType="logout"/>
+          </button>
         </div>
-      }
-      <ul [nzInlineCollapsed]="collapsed()" [nzSelectable]="false" class="sidebar-foot" nz-menu nzMode="inline">
-        @if (isLoggedIn()) {
-          <li (click)="logout()" [nzDisabled]="loggingOut()" nz-menu-item>
-            @if (loggingOut()) {
-              <nz-icon nzType="loading"/>
-              <span>{{ 'app.workspace.loggingOut' | msg }}</span>
-            } @else {
-              <nz-icon nzTheme="outline" nzType="logout"/>
-              <span>{{ 'app.workspace.logout' | msg }}</span>
-            }
-          </li>
-        } @else {
+      } @else {
+        <ul [nzInlineCollapsed]="collapsed()" [nzSelectable]="false" class="sidebar-foot" nz-menu nzMode="inline">
           <li (click)="login()" nz-menu-item>
             <nz-icon nzTheme="outline" nzType="login"/>
             <span>{{ 'app.workspace.login' | msg }}</span>
           </li>
-        }
-      </ul>
+        </ul>
+      }
     </nav>
   </div>
 
