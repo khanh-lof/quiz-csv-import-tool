@@ -43,6 +43,9 @@ type Job struct {
 	// the same request again. Absent on the other platforms and on jobs from before these were stored.
 	GestureStages     []int `bson:"gestureStages,omitempty"`
 	QuestionsPerStage *int  `bson:"questionsPerStage,omitempty"`
+	// QuestionCount is the number of questions the teacher chose for a GimKit, Blooket or Wayground quiz, kept
+	// for the same reason. Absent when they left it to the server, which retrying does too.
+	QuestionCount *int `bson:"questionCount,omitempty"`
 
 	// CSV is the model's answer; for a Radicals job it is the exercise's JSON (radicals.Exercise).
 	CSV string `bson:"csv"`

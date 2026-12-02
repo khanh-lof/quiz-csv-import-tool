@@ -56,6 +56,7 @@ import {
   questionsPerStageOf
 } from '../../models/gesture-quiz-options';
 import { formatLessonNumbers, lessonNumbersOf, MAX_LESSONS } from '../../models/lesson-numbers';
+import { QUESTION_COUNT_MAX, QUESTION_COUNT_MIN, questionCountOf, takesQuestionCount } from '../../models/quiz-size';
 import { stagePosition, STAGES } from '../../game/stages';
 import { finalize } from 'rxjs';
 import { NzSpinComponent } from 'ng-zorro-antd/spin';
@@ -81,7 +82,7 @@ const SETTINGS_STORAGE_KEY = 'ai-generation-settings';
 // The choices each language keeps for itself, so switching language and back loses nothing. The mode stays the
 // teacher's whatever the language.
 const LANGUAGE_CHOICES = ['courseType', 'hskStandard', 'level', 'lessonNumbers', 'exportType', 'gestureStages',
-  'questionsPerStage'] as const;
+  'questionsPerStage', 'questionCount'] as const;
 
 interface AiGenerationForm {
   language: FormControl<QuizLanguage | null>;
@@ -94,6 +95,8 @@ interface AiGenerationForm {
   // Only for a Game: the stage numbers of the games the quiz has, and the questions each gets.
   gestureStages: FormControl<number[] | null>;
   questionsPerStage: FormControl<number | null>;
+  // Only for Gimkit, Blooket and Wayground; empty lets the server size the quiz.
+  questionCount: FormControl<number | null>;
 }
 
 interface PlatformOption {
@@ -159,6 +162,8 @@ export class AiGeneration {
   protected readonly languages = LANGUAGES;
   protected readonly questionsPerStageMin = QUESTIONS_PER_STAGE_MIN;
   protected readonly questionsPerStageMax = QUESTIONS_PER_STAGE_MAX;
+  protected readonly questionCountMin = QUESTION_COUNT_MIN;
+  protected readonly questionCountMax = QUESTION_COUNT_MAX;
   protected readonly maxLessons = MAX_LESSONS;
   // One card per game, easiest first.
   protected readonly stages = STAGES;
@@ -196,6 +201,7 @@ export class AiGeneration {
       exportType: formBuilder.control<ExportType | null>(null),
       gestureStages: formBuilder.control<number[] | null>([...ALL_GESTURE_STAGES]),
       questionsPerStage: formBuilder.control<number | null>(QUESTIONS_PER_STAGE_DEFAULT),
+      questionCount: formBuilder.control<number | null>(null),
     }, {
       validators: [this.requiredIfAIAutoMode]
     })
@@ -216,6 +222,10 @@ export class AiGeneration {
 
   protected offers(exportType: ExportType): boolean {
     return offersExportType(this.formGroup.controls.language.value, exportType);
+  }
+
+  protected get takesQuestionCount(): boolean {
+    return takesQuestionCount(this.formGroup.controls.exportType.value);
   }
 
   protected get isAutoMode(): boolean {
@@ -443,6 +453,7 @@ export class AiGeneration {
         exportType: this.formGroup.controls.exportType.value,
         gestureStages: this.formGroup.controls.gestureStages.value,
         questionsPerStage: this.formGroup.controls.questionsPerStage.value,
+        questionCount: this.formGroup.controls.questionCount.value,
       } satisfies AiGenerationRequest, this.lessonLabel());
     submit$.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.setGenerating(false))).subscribe({
       next: () => {
@@ -510,6 +521,7 @@ export class AiGeneration {
       lessonNumbers: lessonNumbersOf(saved?.lessonNumbers),
       gestureStages: gestureStagesOf(saved?.gestureStages),
       questionsPerStage: questionsPerStageOf(saved?.questionsPerStage),
+      questionCount: questionCountOf(saved?.questionCount),
     };
   }
 

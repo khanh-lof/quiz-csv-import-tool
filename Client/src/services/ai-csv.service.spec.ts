@@ -54,6 +54,7 @@ describe('AiCsvService', () => {
       exportType: ExportType.Wayground,
       gestureStages: [1, 3],
       questionsPerStage: 7,
+      questionCount: null,
     }, 'HSK3.0-4-Bai5').subscribe();
 
     const params = http.expectOne(r => r.url === URL).request.params;
@@ -82,6 +83,7 @@ describe('AiCsvService', () => {
       exportType: ExportType.GestureQuiz,
       gestureStages: null,
       questionsPerStage: null,
+      questionCount: null,
     }, 'Global Success6-Bai2').subscribe();
     const params = http.expectOne(r => r.url === URL).request.params;
     expect(params.get('language')).toBe(String(QuizLanguage.English));
@@ -104,6 +106,7 @@ describe('AiCsvService', () => {
       exportType: ExportType.Wayground,
       gestureStages: null,
       questionsPerStage: null,
+      questionCount: null,
     });
 
     it('sends several lessons in ascending order, whatever order they were picked in', () => {
@@ -133,6 +136,7 @@ describe('AiCsvService', () => {
       exportType,
       gestureStages,
       questionsPerStage,
+      questionCount: null,
     });
 
     it('sends the chosen games in ascending order and the question count for a Game', () => {
@@ -185,6 +189,44 @@ describe('AiCsvService', () => {
       expect(params.has('gestureStages')).toBeFalse();
       expect(params.has('questionsPerStage')).toBeFalse();
     });
+  });
+
+  describe('the question count', () => {
+    const request = (exportType: ExportType, questionCount: number | null) => ({
+      language: QuizLanguage.Chinese,
+      courseType: CourseType.Hsk,
+      courseName: null,
+      hskStandard: HskStandard.V3,
+      level: 2,
+      lessonNumbers: [3],
+      AIMode: AIGenerationMode.Auto,
+      exportType,
+      gestureStages: null,
+      questionsPerStage: null,
+      questionCount,
+    });
+
+    for (const exportType of [ExportType.GimKit, ExportType.Blooket, ExportType.Wayground]) {
+      it(`sends it for ${ExportType[exportType]}`, () => {
+        service.submitCreative([], request(exportType, 30), 'HSK3.0-2-Bai3').subscribe();
+
+        expect(http.expectOne(r => r.url === URL).request.params.get('questionCount')).toBe('30');
+      });
+    }
+
+    it('leaves it out when empty, so the server sizes the quiz', () => {
+      service.submitCreative([], request(ExportType.GimKit, null), 'HSK3.0-2-Bai3').subscribe();
+
+      expect(http.expectOne(r => r.url === URL).request.params.has('questionCount')).toBeFalse();
+    });
+
+    for (const exportType of [ExportType.GestureQuiz, ExportType.Radicals]) {
+      it(`does not send it for ${ExportType[exportType]}`, () => {
+        service.submitCreative([], request(exportType, 30), 'HSK3.0-2-Bai3').subscribe();
+
+        expect(http.expectOne(r => r.url === URL).request.params.has('questionCount')).toBeFalse();
+      });
+    }
   });
 
   describe('images', () => {
@@ -280,6 +322,7 @@ describe('AiCsvService', () => {
       exportType: ExportType.Radicals,
       gestureStages: [1],
       questionsPerStage: 5,
+      questionCount: null,
     }, 'Boya-Bai3-4').subscribe();
 
     const req = http.expectOne(r => r.url === URL);

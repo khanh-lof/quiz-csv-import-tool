@@ -30,6 +30,10 @@ func newJob(title string, creative bool, imageCount int, opts csvgen.Options) *s
 		questionsPerStage := opts.GestureQuizQuestions()
 		job.GestureStages, job.QuestionsPerStage = opts.GestureQuizStages(), &questionsPerStage
 	}
+	if opts.QuestionCount > 0 {
+		questionCount := opts.QuestionCount
+		job.QuestionCount = &questionCount
+	}
 	return job
 }
 
@@ -59,6 +63,9 @@ func retryOptions(job *store.Job) (csvgen.Options, bool) {
 			return csvgen.Options{}, false
 		}
 		opts.GestureStages, opts.QuestionsPerStage = job.GestureStages, *job.QuestionsPerStage
+	}
+	if job.QuestionCount != nil && opts.ExportType.TakesQuestionCount() {
+		opts.QuestionCount = *job.QuestionCount
 	}
 	// A job from before every creative request needed a textbook is not sent again without one.
 	if !csvgen.HasTextbook(opts) {

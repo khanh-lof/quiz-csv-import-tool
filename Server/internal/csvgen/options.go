@@ -4,6 +4,7 @@ package csvgen
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"slices"
 	"strconv"
@@ -30,6 +31,11 @@ const (
 )
 
 var exportTypeNames = []string{"GimKit", "Blooket", "Wayground", "GestureQuiz", "Radicals"}
+
+// TakesQuestionCount says whether the request may choose how many questions the quiz has (Options.QuestionCount).
+func (t ExportType) TakesQuestionCount() bool {
+	return t == GimKit || t == Blooket || t == Wayground
+}
 
 // CourseType identifies the course a lesson belongs to. Sent by ordinal; keep in the same order
 // as Client/src/models/course-type.ts. Each course teaches one language, see courseLanguages.
@@ -86,6 +92,32 @@ const (
 	DefaultQuestionsPerStage = 5
 )
 
+// The number of questions a teacher may choose for a quiz of GimKit, Blooket or Wayground. Keep in step with
+// Client/src/models/quiz-size.ts.
+const (
+	MinQuestionCount = 10
+	MaxQuestionCount = 50
+)
+
+// The size of a quiz of GimKit, Blooket or Wayground when the teacher does not choose it: a quarter more questions
+// than words, at least minQuizSize and at most maxQuizSize, so lessons of more words than that leave some out. A
+// lesson of very few words reaches minQuizSize with no more than maxPadPerWord questions on each, and never has
+// fewer than smallestQuizSize.
+const (
+	minQuizSize      = 20
+	maxPadPerWord    = 4
+	smallestQuizSize = MinQuestionCount
+	maxQuizSize      = 40
+	sizePerWord      = 1.25
+)
+
+// QuizSize is how many questions a quiz of that many words has when the teacher does not choose, the Game aside.
+func QuizSize(words int) int {
+	n := int(math.Ceil(float64(words) * sizePerWord))
+	least := max(smallestQuizSize, min(minQuizSize, maxPadPerWord*words))
+	return max(least, min(n, maxQuizSize))
+}
+
 // MaxLessons is how many lessons one quiz may cover together. It keeps the material and the quiz to a size
 // a single quiz can cover. The client mirrors it as MAX_LESSONS in Client/src/models/lesson-numbers.ts.
 const MaxLessons = 5
@@ -120,6 +152,18 @@ type Options struct {
 	// always fills them for GestureQuiz; the accessors below also give a hand-built Options its defaults.
 	GestureStages     []int
 	QuestionsPerStage int
+	// QuestionCount is the number of questions the teacher chose for a quiz of GimKit, Blooket or Wayground, zero
+	// when they left it to QuizSize; always zero for the other platforms.
+	QuestionCount int
+}
+
+// QuizQuestions is how many questions a quiz of GimKit, Blooket or Wayground on that many words has: the teacher's
+// choice, else QuizSize.
+func (o Options) QuizQuestions(words int) int {
+	if o.QuestionCount > 0 {
+		return o.QuestionCount
+	}
+	return QuizSize(words)
 }
 
 // GestureQuizStages returns the stage numbers of a gesture quiz, all of them when none were chosen.
@@ -262,6 +306,16 @@ func ParseCreativeOptions(q url.Values) (Options, error) {
 				return Options{}, errors.New("Invalid questionsPerStage parameter.")
 			}
 			opts.QuestionsPerStage = n
+		}
+	}
+	// Likewise the question count belongs to the platforms a quiz is imported into.
+	if opts.ExportType.TakesQuestionCount() {
+		if raw := strings.TrimSpace(q.Get("questionCount")); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < MinQuestionCount || n > MaxQuestionCount {
+				return Options{}, errors.New("Invalid questionCount parameter.")
+			}
+			opts.QuestionCount = n
 		}
 	}
 	return opts, nil

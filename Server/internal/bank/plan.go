@@ -1,6 +1,8 @@
 package bank
 
 import (
+	"cmp"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -10,13 +12,15 @@ import (
 )
 
 // Request is what a quiz is planned for: the platform, the words to test, and for the Game its stages and how many
-// questions each gets.
+// questions each gets, for the other platforms how many questions it has.
 type Request struct {
 	Platform   csvgen.ExportType
 	Language   csvgen.Language
 	Vocabulary csvgen.Vocabulary
 	Stages     []int
 	PerStage   int
+	// Size is zero for csvgen.QuizSize of the words.
+	Size int
 }
 
 // NewRequest is the Request of a creative job's options, false when the bank does not build that quiz: another
@@ -32,31 +36,17 @@ func NewRequest(opts csvgen.Options) (Request, bool) {
 	req := Request{Platform: opts.ExportType, Language: opts.Language, Vocabulary: vocabulary}
 	if opts.ExportType == csvgen.GestureQuiz {
 		req.Stages, req.PerStage = opts.GestureQuizStages(), opts.GestureQuizQuestions()
+	} else {
+		req.Size = opts.QuizQuestions(len(vocabulary.Words))
 	}
 	return req, true
 }
 
-// The size of a quiz on the platforms other than the Game, whose size the teacher chooses: a quarter more
-// questions than words, at least minQuizSize and at most maxQuizSize, unless the lessons have more words than
-// that, then one question per word. A lesson of very few words reaches minQuizSize with no more than maxPadPerWord
-// questions on each, and never has fewer than smallestQuizSize.
 const (
-	minQuizSize      = 20
-	maxPadPerWord    = 4
-	smallestQuizSize = 10
-	maxQuizSize      = 40
-	sizePerWord      = 1.25
-	easyShare        = 0.4
-	mediumShare      = 0.4
-	maxPlanSpecs     = 80
+	easyShare    = 0.4
+	mediumShare  = 0.4
+	maxPlanSpecs = 80
 )
-
-// QuizSize is how many questions a quiz of that many words has, the Game aside.
-func QuizSize(words int) int {
-	n := int(math.Ceil(float64(words) * sizePerWord))
-	least := max(smallestQuizSize, min(minQuizSize, maxPadPerWord*words))
-	return max(least, min(n, max(maxQuizSize, words)))
-}
 
 // levelQuotas splits a quiz of n questions into easy, medium and hard ones: 40%, 40% and the rest, with at least
 // one of each when there are three questions or more.
@@ -91,11 +81,12 @@ type Pick struct {
 }
 
 // Plan is a quiz as far as the bank can build it: the questions it picked, the questions still to write (each
-// testing one word, at a level and in a shape that fits where it goes), and the words no picked question tests.
+// testing one word, at a level and in a shape that fits where it goes), and the words the bank has no question on
+// that fits the quiz.
 type Plan struct {
-	Picks     []Pick
-	Gaps      []csvgen.QuestionSpec
-	Uncovered []string
+	Picks    []Pick
+	Gaps     []csvgen.QuestionSpec
+	Unbanked []string
 	// Size is the number of questions the quiz is meant to have: the picks and the gaps.
 	Size int
 	// stages are the Game stages asked for.
@@ -142,7 +133,7 @@ func (p Plan) IDs() []string {
 
 // bucket is a part of the quiz to fill: a Game stage, or on the other platforms a difficulty level (on
 // Wayground, its visual or its text questions). capacity is how many questions it takes; an elastic bucket takes
-// more when that is what covers a word.
+// a place from another when that is what covers a word.
 type bucket struct {
 	stage      int
 	difficulty int
@@ -178,14 +169,18 @@ type planner struct {
 	// at each level, candidates and visual gaps together.
 	picturable  map[string]bool
 	visualCount map[string][3]int
+	// wanted are the words the quiz sets out to test (see choose), in the order their gaps are written.
+	wanted      map[string]bool
+	wantedOrder []string
 }
 
 // PlanQuiz picks the questions of a quiz from the pool, the bank's questions for the book (see store.QuestionBank's
-// Pool), and lists what is left to write. It first picks, while it can, the question that tests the most words no
-// pick tests yet; then it fills what is left of each part of the quiz, preferring the words tested the least; then
-// every word still untested, and every place still empty, becomes a gap. Among equals it prefers a skill the quiz
-// has less of and a question picked by fewer quizzes before, with a little randomness from seed, so that the same
-// request does not always get the same quiz.
+// Pool), and lists what is left to write. It first chooses the words to test, all of them unless the quiz has fewer
+// places than words; then it picks, while it can, the question that tests the most of them no pick tests yet; then
+// every one still untested becomes a gap, as long as a text place is left; then it fills what is left of each part
+// of the quiz, preferring the words tested the least, and every place still empty becomes a gap. Among equals it
+// prefers a skill the quiz has less of and a question picked by fewer quizzes before, with a little randomness from
+// seed, so that the same request does not always get the same quiz. The quiz never has more questions than its size.
 func PlanQuiz(req Request, pool []store.Question, seed uint64) Plan {
 	p := &planner{
 		req: req, pool: pool, rng: rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15)),
@@ -228,33 +223,30 @@ func PlanQuiz(req Request, pool []store.Question, seed uint64) Plan {
 	// Equal scores then come out in a different order for each seed.
 	p.rng.Shuffle(len(p.candidates), func(i, j int) { p.candidates[i], p.candidates[j] = p.candidates[j], p.candidates[i] })
 	p.placeVisual()
+	p.choose()
 
-	p.rebalance(p.cover())
-	// Every word should be tested; a Game, as long as the teacher chose, can only test as many as it has places.
-	target, coveredWords := len(req.Vocabulary.Words), 0
-	if capacity, elastic := p.capacity(); !elastic {
-		target = min(target, capacity)
-	}
-	var uncovered []string
-	for _, w := range req.Vocabulary.Words {
-		if p.covered[w.Key()] == 0 {
-			uncovered = append(uncovered, w.Key())
-		} else {
-			coveredWords++
-		}
-	}
+	p.cover()
 	var gaps []csvgen.QuestionSpec
-	for _, key := range uncovered {
-		if coveredWords+len(gaps) >= target {
+	for _, key := range p.wantedOrder {
+		if p.covered[key] > 0 {
+			continue
+		}
+		b := p.roomFor()
+		if b == nil {
 			break
 		}
-		if b := p.roomFor(true); b != nil {
-			gaps = append(gaps, p.reserve(b, key))
-		}
+		gaps = append(gaps, p.reserve(b, key))
 	}
 	gaps = append(gaps, p.fill()...)
 
-	plan := Plan{Gaps: gaps, Uncovered: uncovered, stages: req.Stages}
+	var unbanked []string
+	for _, w := range req.Vocabulary.Words {
+		if p.sources[w.Key()] == 0 {
+			unbanked = append(unbanked, w.Key())
+		}
+	}
+
+	plan := Plan{Gaps: gaps, Unbanked: unbanked, stages: req.Stages}
 	if req.Platform == csvgen.Wayground {
 		plan.visualPercent = csvgen.VisualPercent
 	}
@@ -276,7 +268,10 @@ func layout(req Request) []*bucket {
 		}
 		return buckets
 	}
-	size := QuizSize(len(req.Vocabulary.Words))
+	size := req.Size
+	if size == 0 {
+		size = csvgen.QuizSize(len(req.Vocabulary.Words))
+	}
 	quotas := levelQuotas(size)
 	var visual [3]int
 	if req.Platform == csvgen.Wayground {
@@ -340,14 +335,55 @@ func (p *planner) placeVisual() {
 	}
 }
 
-// capacity is how many questions the parts hold together, and whether any can grow.
-func (p *planner) capacity() (int, bool) {
-	total, elastic := 0, false
+// choose sets the words the quiz tests: every word when it has a place for each, else as many as it has places,
+// the words the bank has a question on first, spread over the lessons.
+func (p *planner) choose() {
+	places := 0
 	for _, b := range p.buckets {
-		total += b.capacity
-		elastic = elastic || b.elastic
+		places += b.capacity
 	}
-	return total, elastic
+	var banked, unbanked []string
+	for _, w := range p.req.Vocabulary.Words {
+		if p.sources[w.Key()] > 0 {
+			banked = append(banked, w.Key())
+		} else {
+			unbanked = append(unbanked, w.Key())
+		}
+	}
+	chosen := p.spread(banked, places)
+	chosen = append(slices.Clone(chosen), p.spread(unbanked, places-len(chosen))...)
+	p.wanted, p.wantedOrder = make(map[string]bool, len(chosen)), chosen
+	for _, key := range chosen {
+		p.wanted[key] = true
+	}
+}
+
+// spread is n of the words, all of them in their order when there are no more: else each lesson in proportion to
+// its words, shuffled by the quiz's seed.
+func (p *planner) spread(words []string, n int) []string {
+	if len(words) <= n {
+		return words
+	}
+	lessonOf := map[string]int{}
+	for _, w := range p.req.Vocabulary.Words {
+		lessonOf[w.Key()] = w.Lesson
+	}
+	byLesson := map[int][]string{}
+	for _, key := range words {
+		byLesson[lessonOf[key]] = append(byLesson[lessonOf[key]], key)
+	}
+	// A word's rank is how far into its own lesson's words it comes, so the first n take each lesson's share.
+	rank := map[string]float64{}
+	for _, lesson := range slices.Sorted(maps.Keys(byLesson)) {
+		keys := byLesson[lesson]
+		p.rng.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
+		for i, key := range keys {
+			rank[key] = (float64(i) + 0.5) / float64(len(keys))
+		}
+	}
+	order := slices.Clone(words)
+	slices.SortStableFunc(order, func(a, b string) int { return cmp.Compare(rank[a], rank[b]) })
+	return order[:n]
 }
 
 // takes says whether the part of the quiz can hold q.
@@ -363,39 +399,33 @@ func (p *planner) takes(b *bucket, q *store.Question) bool {
 
 // cover picks, one at a time, the question that tests the most still untested words, into the part of the quiz
 // that suits it best, until none tests a new word or none has a place. Only when no such question has a free place
-// does an elastic part grow to take one: covering every word matters more than the size of the quiz.
-// It returns how many places it added.
-func (p *planner) cover() (grown int) {
+// does an elastic part take one from another elastic part (see donor): covering every word matters more than the
+// mix of levels, but not more than the size of the quiz.
+func (p *planner) cover() {
 	for {
 		best, place := p.bestCover(false)
 		if best < 0 {
 			if best, place = p.bestCover(true); best < 0 {
-				return grown
+				return
 			}
 		}
 		if place.room() <= 0 {
+			p.donor(place).capacity--
 			place.capacity++
-			grown++
 		}
 		p.pick(best, place)
 	}
 }
 
-// rebalance takes back the places cover added from the elastic parts with the most room left, keeping a place in
-// each, so that the quiz keeps its size and only its mix of levels gives way.
-func (p *planner) rebalance(grown int) {
-	for range grown {
-		var most *bucket
-		for _, b := range p.buckets {
-			if b.elastic && b.room() > 0 && b.capacity > 1 && (most == nil || b.room() > most.room()) {
-				most = b
-			}
+// donor is the elastic part other than b with the most room, which keeps a place, nil when none has room to give.
+func (p *planner) donor(b *bucket) *bucket {
+	var most *bucket
+	for _, d := range p.buckets {
+		if d != b && d.elastic && d.room() > 0 && d.capacity > 1 && (most == nil || d.room() > most.room()) {
+			most = d
 		}
-		if most == nil {
-			return
-		}
-		most.capacity--
 	}
+	return most
 }
 
 // bestCover is the best question testing a new word and its place, overflow allowed or not; -1 when none.
@@ -446,7 +476,8 @@ func (p *planner) fill() []csvgen.QuestionSpec {
 }
 
 // placeFor is the part of the quiz that should take q: of those with room that can hold it, the one with the
-// fewest candidates, then the most room; failing that, when overflow is allowed, an elastic one that can hold it.
+// fewest candidates, then the most room; failing that, when overflow is allowed, an elastic one that can hold it and
+// has a donor.
 func (p *planner) placeFor(q *store.Question, overflow bool) *bucket {
 	var best *bucket
 	for _, b := range p.buckets {
@@ -461,39 +492,23 @@ func (p *planner) placeFor(q *store.Question, overflow bool) *bucket {
 		return best
 	}
 	for _, b := range p.buckets {
-		if b.elastic && p.takes(b, q) {
+		if b.elastic && p.takes(b, q) && p.donor(b) != nil {
 			return b
 		}
 	}
 	return nil
 }
 
-// roomFor is the part with the most room, for a gap on a word the bank has no question on, a text part before a
-// visual one: nothing shows the word can be pictured. When none has room and overflow is allowed, the elastic one
-// that is the least full grows by one place. Nil when there is no place (a Game is as long as the teacher chose).
-func (p *planner) roomFor(overflow bool) *bucket {
+// roomFor is the text part with the most room, for a gap on a word no pick tests: nothing shows the word can be
+// pictured, so a visual place is left to fill, which prefers a word that can. Nil when no text place is left.
+func (p *planner) roomFor() *bucket {
 	var best *bucket
 	for _, b := range p.buckets {
-		if b.room() > 0 && (best == nil || (best.visual && !b.visual) || (b.visual == best.visual && b.room() > best.room())) {
+		if !b.visual && b.room() > 0 && (best == nil || b.room() > best.room()) {
 			best = b
 		}
-	}
-	if best != nil || !overflow {
-		return best
-	}
-	for _, b := range p.buckets {
-		if b.elastic && (best == nil || fullness(b) < fullness(best)) {
-			best = b
-		}
-	}
-	if best != nil {
-		best.capacity++
 	}
 	return best
-}
-
-func fullness(b *bucket) float64 {
-	return float64(len(b.picked)+b.gaps) / float64(max(b.capacity, 1))
 }
 
 // reserve keeps a place of the part for a question to write about word, and says what that question must be.
@@ -539,12 +554,14 @@ func (p *planner) gapWord(b *bucket) string {
 	return best
 }
 
-// leastPlanned is the word the quiz tests the least, picked and still to write together, the first in the book.
+// leastPlanned is the word the quiz tests the least, picked and still to write together, a chosen word first, then
+// the first in the book.
 func (p *planner) leastPlanned() string {
 	best, bestCount := "", math.MaxInt
 	for _, w := range p.req.Vocabulary.Words {
-		if n := p.planned[w.Key()]; n < bestCount {
-			best, bestCount = w.Key(), n
+		key := w.Key()
+		if n := p.planned[key]; n < bestCount || (n == bestCount && p.wanted[key] && !p.wanted[best]) {
+			best, bestCount = key, n
 		}
 	}
 	return best
@@ -569,7 +586,7 @@ func (p *planner) pick(i int, b *bucket) {
 func (p *planner) newWords(q *store.Question) int {
 	n := 0
 	for _, t := range q.Targets {
-		if p.inV[t] && p.covered[t] == 0 {
+		if p.wanted[t] && p.covered[t] == 0 {
 			n++
 		}
 	}
@@ -593,7 +610,7 @@ func (p *planner) score(i int, filling bool) float64 {
 		s -= 1.5 * float64(tested)
 	} else {
 		for _, t := range q.Targets {
-			if p.inV[t] && p.covered[t] == 0 {
+			if p.wanted[t] && p.covered[t] == 0 {
 				s += 10 + 12/float64(p.sources[t])
 			}
 		}

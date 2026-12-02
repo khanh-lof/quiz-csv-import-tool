@@ -140,10 +140,19 @@ func (s *Service) Fill(ctx context.Context, b *Build, jobID string) (csvgen.Resu
 }
 
 // specsFor is what to ask the model for: the plan's gaps, then, so the bank grows, one more question for each word
-// it had none on, at the next difficulty level, at most maxPlanSpecs in all.
+// it had none on, at the next difficulty level, at most maxPlanSpecs in all. The words the quiz left out come
+// first: no gap writes them a question.
 func specsFor(plan Plan) []csvgen.QuestionSpec {
 	specs := slices.Clone(plan.Gaps)
-	for _, word := range plan.Uncovered {
+	var leftOut, gapped []string
+	for _, word := range plan.Unbanked {
+		if slices.ContainsFunc(plan.Gaps, func(g csvgen.QuestionSpec) bool { return g.Word == word }) {
+			gapped = append(gapped, word)
+		} else {
+			leftOut = append(leftOut, word)
+		}
+	}
+	for _, word := range append(leftOut, gapped...) {
 		level := Medium
 		if i := slices.IndexFunc(plan.Gaps, func(g csvgen.QuestionSpec) bool { return g.Word == word }); i >= 0 {
 			level = plan.Gaps[i].Difficulty

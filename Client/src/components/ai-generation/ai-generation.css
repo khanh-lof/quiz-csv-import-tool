@@ -398,6 +398,19 @@
   color: var(--qt-text-muted);
 }
 
+/* The quiz size under the platforms of Gimkit, Blooket and Wayground. */
+.question-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--qt-border);
+}
+
+.question-count nz-input-number {
+  width: 96px;
+}
+
 /* The Game choices under the platforms: one line with the games' label and the question count, then the games. */
 .gesture-options {
   display: flex;

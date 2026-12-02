@@ -196,7 +196,8 @@ Routes (`internal/api/server.go`), all under `/api` because the client calls rel
   [Chinese and English](../AGENTS.md#chinese-and-english)), which picks the prompts and is kept on the job.
   `isCreative=true` switches to the creative prompt and requires `exportType`,
   `courseType` (one of the language's courses), `lessonNumbers`, plus `level` (HSK/YCT), and for GestureQuiz the
-  optional `gestureStages` and `questionsPerStage` (see [Choosing the games](../AGENTS.md#the-gesture-quiz-game)) — parsed by
+  optional `gestureStages` and `questionsPerStage` (see [Choosing the games](../AGENTS.md#the-gesture-quiz-game)), for
+  GimKit, Blooket and Wayground the optional `questionCount` (see [Quiz size](../AGENTS.md#quiz-size)) — parsed by
   `csvgen.ParseCreativeOptions` (400 with the message on failure). `lessonNumbers` is a comma-separated list
   of distinct lessons, each 1 or more, in any order (kept ascending in `Options.LessonNumbers`). A missing or
   bad list is 400 `Invalid or missing lessonNumbers
@@ -473,7 +474,7 @@ Jobs (`internal/store/jobs*.go`): `store.Jobs` is implemented by `MongoJobs` (co
 holds the request's metadata (title, mode, export type ordinal, image count — never the
 images — and, for a creative job, the lesson: course type ordinal, course name, HSK standard, level and
 lesson numbers (`lessonNumbers`), which `listJobs` returns so the client can filter by them, and for a GestureQuiz job its
-`gestureStages` and `questionsPerStage`, kept so `retryJob` can ask for the same quiz again), `status` (`running`/`done`/`failed`), the raw model `csv`, for a Radicals job its `source` (what csvgen rebuilds the exercise from), `errorStatus`/`errorCode`/`errorMessage`,
+`gestureStages` and `questionsPerStage`, for another quiz the `questionCount` the teacher chose, kept so `retryJob` can ask for the same quiz again), `status` (`running`/`done`/`failed`), the raw model `csv`, for a Radicals job its `source` (what csvgen rebuilds the exercise from), `errorStatus`/`errorCode`/`errorMessage`,
 `usage` (model, calls including retries, input/cached/output tokens, duration; stored for the admin, never sent
 to the client), the rate-limit `roundStart` (for refunds), `heartbeatAt` (see `listJobs` above) and timestamps.
 `Complete`/`Fail`/`Progress`/`Heartbeat` only touch a job that is still `running`, so an expired job is never
@@ -501,19 +502,22 @@ GimKit, Blooket, Wayground or the Game whose course has an embedded textbook and
   `fingerprint` (format, stem and
   answer; a book holds each once), `status`, `servedCount`/`lastServedAt` (least used first).
 - **Planning** (`bank.PlanQuiz`, pure): the Game has `stages × questionsPerStage` places, each stage taking the
-  format, options, difficulty and skills of its game (`stageSpecs`); the other platforms `QuizSize` places (a
-  quarter more than the words, 20 to 40, one per word beyond 40; a lesson of under 5 words gets 4 per word, never
-  under 10), 40/40/20% easy/medium/hard, Wayground the
+  format, options, difficulty and skills of its game (`stageSpecs`); the other platforms `Request.Size` places (the
+  teacher's `questionCount`, else `csvgen.QuizSize`), 40/40/20% easy/medium/hard, Wayground the
   `csvgen.VisualShare` of its places visual (rounded up), at easy and medium (the bank writes no hard visual
   question); a level with fewer visual questions than visual places gives them to a level with more, hard included
   (`placeVisual`), so every visual question of the bank counts. A visual gap tests a word a visual question already
-  shows, when the bank has one, and a word with no question at all gets a text place first. It first covers every word (the rarest first; a level may give places to another for that), then
+  shows, when the bank has one, and a word no pick tests gets only a text place. It first chooses the words to test
+  (`choose`): every word when the quiz has a place for each, else as many as it has places, the words the bank holds a
+  fitting question on first, each lesson in proportion to its words and in another order per quiz (`spread`). It
+  covers them (the rarest first; a level may take a place from another for that, but the quiz never grows), then
   fills the places, preferring the least tested words, other skills and less-served questions, with a little
   randomness per quiz. What it cannot fill is a list of gaps (`csvgen.QuestionSpec`: one word, a format, a level,
   skills).
 - **The model** (`csvgen.Client.WriteQuestions`, `prompts/bank_system.txt` with the language's `bank.txt` blocks):
   one `/responses` call with the lessons' material, a numbered word list (`W1`…, so targets map back exactly) and
-  the gaps, plus one more question for each word the bank had none on (at most 80 in all); `web_search` only when a
+  the gaps, plus one more question for each word the bank had none on, the words the quiz left out first (at most
+  80 in all); `web_search` only when a
   gap is visual. It answers JSON, one question per line (the progress counts them). `bank.Validate` drops a
   question that breaks a rule (logged), the rest are stored (`Insert` skips known fingerprints), the quiz is planned
   again and written. Short of half its questions, of a question in a Game stage, or on Wayground of its visual

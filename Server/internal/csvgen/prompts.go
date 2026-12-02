@@ -159,6 +159,9 @@ func buildCreativeRequest(model string, timeLimit time.Duration, images []Image,
 		}
 	}
 	texts := append([]string{intro}, exportTypeMessages(opts)...)
+	if msg := questionCountMessage(opts); msg != "" {
+		texts = append(texts, msg)
+	}
 	texts = append(texts, lessonMessages(opts)...)
 	if material != "" {
 		texts = append(texts, material)
@@ -181,6 +184,22 @@ func buildCreativeRequest(model string, timeLimit time.Duration, images []Image,
 		req.MaxOutputTokens = maxOutputTokensLarge
 	}
 	return req
+}
+
+// questionCountMessage tells the model how many rows a quiz of GimKit, Blooket or Wayground has (a Game's count is
+// in its own message). Empty when the count is not known: no count chosen, and no embedded textbook to size it by.
+func questionCountMessage(opts Options) string {
+	if !opts.ExportType.TakesQuestionCount() {
+		return ""
+	}
+	n := opts.QuestionCount
+	if vocabulary, ok := LessonVocabulary(opts); ok {
+		n = opts.QuizQuestions(len(vocabulary.Words))
+	}
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Number of questions: write exactly %d rows.", n)
 }
 
 func lessonMessages(opts Options) []string {

@@ -7,6 +7,7 @@ import { CourseType, courseHasLevels } from '../models/course-type';
 import { extractCsvContent } from '../models/csv-text';
 import { ExportType } from '../models/export-type';
 import { QuizLanguage } from '../models/quiz-language';
+import { takesQuestionCount } from '../models/quiz-size';
 
 // What the server answers when it accepts a generation. The result is not in it: the server keeps
 // working on the job after answering, and `AiJobService` follows it.
@@ -67,6 +68,9 @@ export class AiCsvService {
       if (aiGenerationRequest.questionsPerStage !== null) {
         params = params.set('questionsPerStage', aiGenerationRequest.questionsPerStage);
       }
+    }
+    if (takesQuestionCount(aiGenerationRequest.exportType) && aiGenerationRequest.questionCount !== null) {
+      params = params.set('questionCount', aiGenerationRequest.questionCount);
     }
 
     return this.submit(imageFiles, params);

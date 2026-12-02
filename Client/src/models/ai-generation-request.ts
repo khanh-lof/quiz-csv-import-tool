@@ -20,4 +20,6 @@ export interface AiGenerationRequest {
   gestureStages: number[] | null;
   // How many questions each of those stages gets (4-10); null asks for the server's default.
   questionsPerStage: number | null;
+  // Only sent for Gimkit, Blooket and Wayground (10-50); null lets the server size the quiz.
+  questionCount: number | null;
 }

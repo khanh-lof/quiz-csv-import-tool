@@ -90,6 +90,18 @@ func TestParseCreativeOptions(t *testing.T) {
 		{query: "exportType=2&courseType=0&level=1&lessonNumbers=1&gestureStages=1,3&questionsPerStage=7", check: func(o Options) bool {
 			return o.ExportType == Wayground && o.GestureStages == nil && o.QuestionsPerStage == 0
 		}},
+		// The question count of GimKit, Blooket and Wayground: zero when not chosen, else 10 to 50.
+		{query: "exportType=0&courseType=0&level=1&lessonNumbers=1", check: func(o Options) bool { return o.QuestionCount == 0 }},
+		{query: "exportType=0&courseType=0&level=1&lessonNumbers=1&questionCount=", check: func(o Options) bool { return o.QuestionCount == 0 }},
+		{query: "exportType=0&courseType=0&level=1&lessonNumbers=1&questionCount=10", check: func(o Options) bool { return o.QuestionCount == 10 }},
+		{query: "exportType=1&courseType=0&level=1&lessonNumbers=1&questionCount=%2050%20", check: func(o Options) bool { return o.QuestionCount == 50 }},
+		{query: "exportType=2&courseType=0&level=1&lessonNumbers=1&questionCount=25", check: func(o Options) bool { return o.QuestionCount == 25 }},
+		{query: "exportType=0&courseType=0&level=1&lessonNumbers=1&questionCount=9", wantErr: "Invalid questionCount parameter."},
+		{query: "exportType=1&courseType=0&level=1&lessonNumbers=1&questionCount=51", wantErr: "Invalid questionCount parameter."},
+		{query: "exportType=2&courseType=0&level=1&lessonNumbers=1&questionCount=x", wantErr: "Invalid questionCount parameter."},
+		// The Game and Radicals ignore it, even when invalid.
+		{query: gesture("questionCount=99"), check: func(o Options) bool { return o.QuestionCount == 0 }},
+		{query: "exportType=4&courseType=0&level=1&lessonNumbers=1&questionCount=x", check: func(o Options) bool { return o.QuestionCount == 0 }},
 		// A course typed in by hand has no textbook, so it is refused once its name passes.
 		{query: "exportType=0&courseType=2&courseName=+Boya+&lessonNumbers=4", wantErr: NoTextbookMessage},
 		{query: "exportType=0&courseType=0&courseName=Boya&level=1&lessonNumbers=1", check: func(o Options) bool {
@@ -679,6 +691,44 @@ func TestVocabularyReviewAsksForAnEasyQuiz(t *testing.T) {
 	}
 }
 
+func TestQuizSize(t *testing.T) {
+	// A quarter more questions than words, from 20 (10 for a lesson of very few words) up to 40, never more.
+	for words, want := range map[int]int{1: 10, 2: 10, 3: 12, 4: 16, 5: 20, 8: 20, 16: 20, 17: 22, 20: 25, 32: 40, 35: 40, 60: 40, 200: 40} {
+		if got := QuizSize(words); got != want {
+			t.Errorf("QuizSize(%d) = %d, want %d", words, got, want)
+		}
+	}
+	chosen := Options{QuestionCount: 15}
+	if got := chosen.QuizQuestions(60); got != 15 {
+		t.Errorf("QuizQuestions with 15 chosen = %d", got)
+	}
+	if got := (Options{}).QuizQuestions(60); got != 40 {
+		t.Errorf("QuizQuestions with none chosen = %d, want 40", got)
+	}
+}
+
+func TestBuildCreativeRequestStatesTheQuestionCount(t *testing.T) {
+	useFixtureLibrary(t)
+	level := 2
+	count := func(opts Options) []string {
+		var counts []string
+		for _, text := range textsOf(t, buildCreativeRequest("m", 0, nil, opts)) {
+			if strings.HasPrefix(text, "Number of questions:") {
+				counts = append(counts, text)
+			}
+		}
+		return counts
+	}
+	opts := Options{ExportType: Blooket, CourseType: Hsk, HskStandard: Hsk3, Level: &level, LessonNumbers: []int{7}, QuestionCount: 30}
+	if got := count(opts); !slices.Equal(got, []string{"Number of questions: write exactly 30 rows."}) {
+		t.Errorf("Blooket of 30 questions: %q", got)
+	}
+	opts.ExportType, opts.QuestionCount = GestureQuiz, 0
+	if got := count(opts); len(got) != 0 {
+		t.Errorf("the Game states its count in its own message: %q", got)
+	}
+}
+
 func TestBuildCreativeRequestWithLessonMaterial(t *testing.T) {
 	useFixtureLibrary(t)
 	level, lesson := 2, 7
@@ -691,9 +741,11 @@ func TestBuildCreativeRequestWithLessonMaterial(t *testing.T) {
 	// Without images the material is the lesson: it follows the course, level and lesson number.
 	req := buildCreativeRequest("m", 0, nil, opts)
 	texts := textsOf(t, req)
+	vocabulary, _ := LessonVocabulary(opts)
 	want := []string{
 		"Follow the LESSON SOURCE section: the LESSON MATERIAL message below is the lesson, taken from the textbook. Generate the CSV using the required format.",
 		exportTypeMessages(opts)[0],
+		fmt.Sprintf("Number of questions: write exactly %d rows.", QuizSize(len(vocabulary.Words))),
 		"Course: 《新HSK教程2》 (New HSK Course 2), the HSK 3.0 level 2 textbook",
 		"Level: 2",
 		"Lesson number: 7",
@@ -784,7 +836,9 @@ func TestBuildCreativeRequestForSeveralLessons(t *testing.T) {
 	if !strings.HasPrefix(material, "LESSON MATERIAL: 《新HSK教程2》 (New HSK Course 2), lessons 3, 4 and 5 of 15, taken from the textbook itself.\n\n") {
 		t.Fatalf("unexpected material %q", material)
 	}
-	rest = append(exportTypeMessages(opts), "Course: 《新HSK教程2》 (New HSK Course 2), the HSK 3.0 level 2 textbook", "Level: 2", lessonLine, material)
+	vocabulary, _ := LessonVocabulary(opts)
+	rest = append(exportTypeMessages(opts), fmt.Sprintf("Number of questions: write exactly %d rows.", QuizSize(len(vocabulary.Words))),
+		"Course: 《新HSK教程2》 (New HSK Course 2), the HSK 3.0 level 2 textbook", "Level: 2", lessonLine, material)
 	want = append([]string{"Follow the LESSON SOURCE section: the LESSON MATERIAL message below holds the lessons, taken from the textbook. Generate one CSV that covers all of them, using the required format."}, rest...)
 	if texts := textsOf(t, buildCreativeRequest("m", 0, nil, opts)); !slices.Equal(texts, want) {
 		t.Errorf("textbook, no images:\n%q\nwant\n%q", texts, want)

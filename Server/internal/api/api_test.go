@@ -522,6 +522,7 @@ func TestCreateJobRequestErrors(t *testing.T) {
 		{"bad creative options", upload{token: token, query: "?isCreative=true&exportType=9"}, http.StatusBadRequest, "Invalid or missing exportType parameter."},
 		{"bad gesture stages", upload{token: token, query: "?isCreative=true&exportType=3&courseType=0&level=1&lessonNumbers=1&gestureStages=7"}, http.StatusBadRequest, "Invalid gestureStages parameter."},
 		{"bad questions per stage", upload{token: token, query: "?isCreative=true&exportType=3&courseType=0&level=1&lessonNumbers=1&questionsPerStage=11"}, http.StatusBadRequest, "Invalid questionsPerStage parameter."},
+		{"bad question count", upload{token: token, query: "?isCreative=true&exportType=0&courseType=0&level=1&lessonNumbers=1&questionCount=51"}, http.StatusBadRequest, "Invalid questionCount parameter."},
 		{"no lessons", upload{token: token, query: "?isCreative=true&exportType=0&courseType=0&level=1"}, http.StatusBadRequest, "Invalid or missing lessonNumbers parameter."},
 		{"repeated lesson", upload{token: token, query: "?isCreative=true&exportType=0&courseType=0&level=1&lessonNumbers=2,2"}, http.StatusBadRequest, "Invalid or missing lessonNumbers parameter."},
 		{"empty lesson", upload{token: token, query: "?isCreative=true&exportType=0&courseType=0&level=1&lessonNumbers=2,,3"}, http.StatusBadRequest, "Invalid or missing lessonNumbers parameter."},

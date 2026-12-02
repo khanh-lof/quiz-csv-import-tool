@@ -55,6 +55,8 @@ export const ai = {
     addImage: 'Thêm ảnh',
     games: 'Trò chơi',
     questionsPerStage: 'Số câu mỗi màn',
+    questionCount: 'Số câu hỏi',
+    questionCountAuto: 'Tự động',
     stageChosen: 'Đã chọn ✓',
     stage: 'Màn %number%',
     sending: 'Đang gửi',

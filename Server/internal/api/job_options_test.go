@@ -19,6 +19,10 @@ func TestJobOptionsRoundTrip(t *testing.T) {
 			ExportType: csvgen.Wayground, CourseType: csvgen.Hsk, HskStandard: csvgen.Hsk3, Level: &level,
 			LessonNumbers: []int{2, 3},
 		}},
+		"hsk gimkit of 30 questions": {true, csvgen.Options{
+			ExportType: csvgen.GimKit, CourseType: csvgen.Hsk, HskStandard: csvgen.Hsk3, Level: &level,
+			LessonNumbers: []int{1}, QuestionCount: 30,
+		}},
 		"vocab10 blooket": {true, csvgen.Options{
 			Language: csvgen.English, ExportType: csvgen.Blooket, CourseType: csvgen.VocabReview10, LessonNumbers: []int{1},
 		}},

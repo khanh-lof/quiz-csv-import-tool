@@ -111,7 +111,7 @@ func TestGeneratorFillsTheBankThenUsesItAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	size := QuizSize(len(vocabulary.Words))
+	size := csvgen.QuizSize(len(vocabulary.Words))
 	if writer.calls != 1 || next.calls != 0 || first.FromBank != 0 || len(first.BankQuestions) != size || first.Usage.Calls != 1 {
 		t.Fatalf("first quiz: writer %d, next %d, from bank %d of %d, usage %+v",
 			writer.calls, next.calls, first.FromBank, len(first.BankQuestions), first.Usage)
@@ -161,22 +161,37 @@ func TestGeneratorAsksOnlyForWhatTheBankLacks(t *testing.T) {
 	if writer.calls != 2 || result.FromBank == 0 {
 		t.Fatalf("writer %d, from bank %d", writer.calls, result.FromBank)
 	}
-	// Every word of lesson 4 is asked for, twice (its gap and one more for the bank); a word of lesson 3 at most
-	// once, to fill a level the bank has too few questions of.
+	// The two lessons have more words than the quiz's 40 places: the plan takes lesson 3's, which the bank holds,
+	// and gives the places left to gaps on lesson 4's words. Every word of lesson 4 is asked for, twice when it has
+	// a gap (its gap and one more for the bank), once when the quiz left it out; a word of lesson 3 at most once,
+	// to fill a level the bank has too few questions of.
+	lesson3 := 0
+	for _, w := range vocabulary.Words {
+		if w.Lesson == 3 {
+			lesson3++
+		}
+	}
+	if len(vocabulary.Words) <= 40 {
+		t.Fatalf("%d words: the test needs more than the quiz's places", len(vocabulary.Words))
+	}
 	asked := map[string]int{}
 	for _, spec := range writer.specs {
 		asked[spec.Word]++
 	}
+	twice := 0
 	for _, w := range vocabulary.Words {
 		switch n := asked[w.Key()]; {
-		case w.Lesson == 4 && n != 2:
+		case w.Lesson == 4 && (n < 1 || n > 2):
 			t.Errorf("lesson 4's %s asked %d times", w.Word, n)
+		case w.Lesson == 4 && n == 2:
+			twice++
 		case w.Lesson == 3 && n > 1:
 			t.Errorf("lesson 3's %s asked %d times", w.Word, n)
 		}
 	}
-	if len(readRows(t, result.CSV)) != QuizSize(len(vocabulary.Words)) {
-		t.Errorf("%d rows", len(readRows(t, result.CSV)))
+	// Once lesson 4 is in the bank too, the quiz spreads its 40 places over both lessons.
+	if rows := len(readRows(t, result.CSV)); rows != 40 || twice != 40-lesson3 {
+		t.Errorf("%d rows, %d words of lesson 4 with a gap, want %d", rows, twice, 40-lesson3)
 	}
 }
 

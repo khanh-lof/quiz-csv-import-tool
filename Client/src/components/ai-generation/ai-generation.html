@@ -181,6 +181,15 @@
           <ng-container
             *ngTemplateOutlet="errorMessage; context : { errorKey: 'required', message: ('ai.form.pickPlatform' | msg), $implicit: formGroup.controls.exportType}"/>
 
+          @if (takesQuestionCount) {
+            <div class="question-count">
+              <label class="field-label" for="questionCount">{{ 'ai.generation.questionCount' | msg }}</label>
+              <nz-input-number [formControl]="formGroup.controls.questionCount" [nzMax]="questionCountMax"
+                               [nzMin]="questionCountMin" [nzPlaceHolder]="'ai.generation.questionCountAuto' | msg"
+                               [nzPrecision]="0" [nzStep]="1" nzId="questionCount" nzSize="small"></nz-input-number>
+            </div>
+          }
+
           @if (formGroup.controls.exportType.value === ExportType.GestureQuiz) {
             <!-- Each game is one stage of the quiz, numbered as the quiz will show it; a card toggles its game. The
                  question count shares the games' label line, and the six cards one row on a laptop's screen. -->

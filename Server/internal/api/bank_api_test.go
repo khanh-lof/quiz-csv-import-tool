@@ -80,7 +80,7 @@ func TestCreateJobFromTheQuestionBank(t *testing.T) {
 	jobs, _ := env.jobs.List(context.Background(), "alice", 10)
 	job, _ := env.jobs.Get(context.Background(), "alice", jobs[0].ID)
 	rows, err := csv.NewReader(strings.NewReader(job.CSV)).ReadAll()
-	size := bank.QuizSize(len(vocabulary.Words))
+	size := csvgen.QuizSize(len(vocabulary.Words))
 	if err != nil || len(rows) != size || len(rows[0]) != 5 {
 		t.Fatalf("CSV of %d rows (%v):\n%s", len(rows), err, job.CSV)
 	}

@@ -172,8 +172,8 @@ lessons matches each of them).
   them and later exports via `FileExportService.exportFile` (client-side builders synthesize the
   distractors).
 - **`Auto`** (sent as `isCreative=true`, alongside `exportType`, `courseType`, `lessonNumbers`, and
-  `level` depending on the course, and for Game `gestureStages`/`questionsPerStage`, see
-  [the gesture quiz](#the-gesture-quiz-game)) → server's creative prompt
+  `level` depending on the course, for Game `gestureStages`/`questionsPerStage`, see
+  [the gesture quiz](#the-gesture-quiz-game), and for the others `questionCount`, see [Quiz size](#quiz-size)) → server's creative prompt
   (`csvgen.buildCreativeRequest`, `prompts/creative_system.txt`), a long Chinese-teacher prompt that is told the exact
   column layout of the *target platform* via `exportTypeMessages` and asked to
   return **rows without a header** → client never touches the table: on "Tải file" it prepends the header through
@@ -201,7 +201,7 @@ lessons matches each of them).
   hand), sent as `lessonNumbers=3,4,5` (ascending). Several lessons are still one job and one quiz: the prompt says "Lesson numbers: …",
   a textbook course sends the documents of all of them in one LESSON MATERIAL, and the creative prompt asks for the
   questions to be spread over the lessons and mixed. The quiz's size does not grow with the lessons (a Game keeps
-  its questions per stage). Refusals: 400 `Invalid or missing lessonNumbers parameter.` (an empty, non-positive,
+  its questions per stage, the other platforms their [size](#quiz-size)): more lessons can mean words left out. Refusals: 400 `Invalid or missing lessonNumbers parameter.` (an empty, non-positive,
   non-integer or repeated element) and `At most 5 lessons per quiz.`. The job keeps `lessonNumbers` and `GET csv/jobs`
   returns it (`null` when none). Jobs stored with the single `lessonNumber` of before were migrated in the
   database to `lessonNumbers: [n]`; nothing reads the old field.
@@ -328,8 +328,23 @@ before.
   checked and stored, and every later quiz on those lessons reuses them.
 - **The bank starts empty** and grows from these jobs. The first quiz of a lesson asks the model for all of it,
   plus one extra question per word.
-- **What every quiz guarantees.** Each new word of the chosen lessons is tested (a Game tests as many as it has
-  places for), the questions mix easy, medium and hard, and the least used questions come first.
+- **What every quiz guarantees.** Each new word of the chosen lessons is tested, as far as the quiz has places
+  (see [Quiz size](#quiz-size)), the questions mix easy, medium and hard, and the least used questions come first.
+
+## Quiz size
+
+A quiz of Gimkit, Blooket or Wayground has the number of questions the teacher types in the AI form's "Số câu hỏi"
+(10 to 50), or, left empty ("Tự động"), a quarter more than the lessons' words, 20 to 40 (`csvgen.QuizSize`; a lesson
+of under 5 words gets 4 per word, never under 10). It never has more. A word is left out only when the quiz has fewer
+places than words; the words left out then change from quiz to quiz, and each lesson keeps its share of the places.
+
+- **The wire.** `questionCount=30` on `POST csv/jobs`, read only for those three platforms
+  (`ExportType.TakesQuestionCount`, the client's `takesQuestionCount`): absent means `QuizSize`, out of range is 400
+  `Invalid questionCount parameter.`, and the Game and Radicals ignore it. The limits are `csvgen.MinQuestionCount` /
+  `MaxQuestionCount` and the client's `models/quiz-size.ts`, kept in step by hand.
+- **The job keeps it** (`questionCount`, absent when left empty) so "Tạo lại" asks for the same quiz.
+- **Both ways of building the quiz keep to it.** The question bank plans that many places (see
+  [Server/AGENTS.md](Server/AGENTS.md)); a quiz the model writes whole is told "Number of questions: write exactly N rows.".
 
 ## The browser extension (Wayground and Gimkit)
 

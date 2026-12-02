@@ -123,7 +123,9 @@ Three ways to populate rows, all converging on `QuestionDefinition[]`:
      `gestureStages`, a toggle card per game (`GestureStageCard`, compact, numbered "Màn N" among the chosen ones) with at least one chosen, and `questionsPerStage`, 4–10; images are
      optional here. The two quiz controls are validated only for that platform, their limits and the sanitizers
      that read them back from the saved settings are `models/gesture-quiz-options.ts`, and `AiCsvService` sends
-     them only for GestureQuiz; the form defaults to HSK 3.0) → the job's CSV
+     them only for GestureQuiz; for Gimkit, Blooket and Wayground the optional `questionCount`, 10–50, empty
+     ("Tự động") for the server's size, see [Quiz size](../AGENTS.md#quiz-size), its limits and sanitizer in
+     `models/quiz-size.ts`; the form defaults to HSK 3.0) → the job's CSV
      has no header rows → on "Tải file" (or, for Wayground, "Tiện ích tự publish") `AiJobs.exportJob(job, publish)` passes it to
      `FileExportService.exportFileFromCsvContent`, which
      calls the matching `CsvBuilder.buildFromCsvContent` to prepend the platform's `CsvHeader` and

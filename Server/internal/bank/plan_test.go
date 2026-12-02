@@ -9,12 +9,7 @@ import (
 	"quiz-csv-import-tool/server/internal/store"
 )
 
-func TestQuizSizeAndLevels(t *testing.T) {
-	for words, want := range map[int]int{1: 10, 2: 10, 3: 12, 4: 16, 5: 20, 8: 20, 16: 20, 17: 22, 20: 25, 32: 40, 35: 40, 60: 60} {
-		if got := QuizSize(words); got != want {
-			t.Errorf("QuizSize(%d) = %d, want %d", words, got, want)
-		}
-	}
+func TestLevelQuotas(t *testing.T) {
 	for n, want := range map[int][3]int{10: {4, 4, 2}, 25: {10, 10, 5}, 3: {1, 1, 1}, 4: {2, 1, 1}} {
 		if got := levelQuotas(n); got != want {
 			t.Errorf("levelQuotas(%d) = %v, want %v", n, got, want)
@@ -56,8 +51,8 @@ func TestPlanFromAFullBank(t *testing.T) {
 	v := testVocabulary(8, 2)
 	for seed := range uint64(5) {
 		plan := PlanQuiz(request(csvgen.GimKit, v), fullPool(v), seed)
-		if !plan.Complete() || len(plan.Picks) != 20 || plan.Size != 20 || len(plan.Uncovered) != 0 {
-			t.Fatalf("seed %d: %d picks, %d gaps, uncovered %v", seed, len(plan.Picks), len(plan.Gaps), plan.Uncovered)
+		if !plan.Complete() || len(plan.Picks) != 20 || plan.Size != 20 || len(plan.Unbanked) != 0 {
+			t.Fatalf("seed %d: %d picks, %d gaps, uncovered %v", seed, len(plan.Picks), len(plan.Gaps), plan.Unbanked)
 		}
 		if got := levels(plan.Picks); got != [3]int{8, 8, 4} {
 			t.Errorf("seed %d: levels %v, want 8/8/4", seed, got)
@@ -80,8 +75,8 @@ func TestPlanCoversEveryWordBeyondTheLevelQuotas(t *testing.T) {
 		pool = append(pool, mc(fmt.Sprintf("e%d", i), v, i, Easy, SkillMeaning))
 	}
 	plan := PlanQuiz(request(csvgen.Blooket, v), pool, 1)
-	if len(covered(plan.Picks)) != 12 || len(plan.Uncovered) != 0 {
-		t.Fatalf("covered %d words, uncovered %v", len(covered(plan.Picks)), plan.Uncovered)
+	if len(covered(plan.Picks)) != 12 || len(plan.Unbanked) != 0 {
+		t.Fatalf("covered %d words, uncovered %v", len(covered(plan.Picks)), plan.Unbanked)
 	}
 	// The medium and hard places left have nothing to take them: they are gaps at their level.
 	var gapLevels [3]int
@@ -102,8 +97,8 @@ func TestPlanListsTheGaps(t *testing.T) {
 	pool := fullPool(v)[:15]
 	plan := PlanQuiz(request(csvgen.GimKit, v), pool, 3)
 	want := []string{v.Words[5].Key(), v.Words[6].Key(), v.Words[7].Key()}
-	if !slices.Equal(plan.Uncovered, want) {
-		t.Fatalf("uncovered %v, want %v", plan.Uncovered, want)
+	if !slices.Equal(plan.Unbanked, want) {
+		t.Fatalf("uncovered %v, want %v", plan.Unbanked, want)
 	}
 	for _, word := range want {
 		if !slices.ContainsFunc(plan.Gaps, func(g csvgen.QuestionSpec) bool { return g.Word == word }) {
@@ -115,6 +110,73 @@ func TestPlanListsTheGaps(t *testing.T) {
 	}
 	if !plan.Playable() {
 		t.Errorf("%d of %d questions is not playable", len(plan.Picks), plan.Size)
+	}
+}
+
+func TestPlanKeepsToItsSize(t *testing.T) {
+	// More words than the 40 places of a quiz left to its own size: 40 different words, never a 41st question.
+	v := testVocabulary(60, 3)
+	for seed := range uint64(5) {
+		plan := PlanQuiz(request(csvgen.GimKit, v), fullPool(v), seed)
+		if !plan.Complete() || plan.Size != 40 || len(covered(plan.Picks)) != 40 || len(plan.Unbanked) != 0 {
+			t.Errorf("seed %d: complete %v, size %d, %d words covered", seed, plan.Complete(), plan.Size, len(covered(plan.Picks)))
+		}
+	}
+
+	// Only easy questions on every word: covering moves places to the easy level, but the quiz stays at 40.
+	var easy []store.Question
+	for i := range v.Words {
+		easy = append(easy, mc(fmt.Sprintf("e%d", i), v, i, Easy, SkillMeaning))
+	}
+	plan := PlanQuiz(request(csvgen.Blooket, v), easy, 1)
+	if plan.Size != 40 || len(plan.Picks)+len(plan.Gaps) != 40 {
+		t.Errorf("only easy questions: size %d, %d picks, %d gaps", plan.Size, len(plan.Picks), len(plan.Gaps))
+	}
+	words := covered(plan.Picks)
+	for _, g := range plan.Gaps {
+		words[g.Word] = true
+	}
+	if len(words) != 40 {
+		t.Errorf("only easy questions: %d words tested, want 40", len(words))
+	}
+
+	// An empty bank: 40 gaps on 40 different words, spread over the three lessons of 20 words each.
+	plan = PlanQuiz(request(csvgen.Wayground, v), nil, 2)
+	perLesson := map[int]int{}
+	gapWords := map[string]bool{}
+	for _, g := range plan.Gaps {
+		gapWords[g.Word] = true
+		for _, w := range v.Words {
+			if w.Key() == g.Word {
+				perLesson[w.Lesson]++
+			}
+		}
+	}
+	if plan.Size != 40 || len(gapWords) != 40 || len(plan.Unbanked) != 60 {
+		t.Errorf("empty bank: size %d, %d words, %d unbanked", plan.Size, len(gapWords), len(plan.Unbanked))
+	}
+	for lesson := 1; lesson <= 3; lesson++ {
+		if n := perLesson[lesson]; n < 13 || n > 14 {
+			t.Errorf("empty bank: lesson %d has %d of the 40 words, want 13 or 14", lesson, n)
+		}
+	}
+}
+
+func TestPlanTakesTheChosenSize(t *testing.T) {
+	v := testVocabulary(8, 1)
+	req := request(csvgen.GimKit, v)
+	// 30 places (12 easy, 12 medium, 6 hard), and the bank has 8 questions of each level: 22 of them, and 8 to write.
+	req.Size = 30
+	plan := PlanQuiz(req, fullPool(v), 1)
+	if plan.Size != 30 || len(plan.Picks) != 22 || len(plan.Gaps) != 8 || len(covered(plan.Picks)) != 8 {
+		t.Errorf("30 of 8 words: size %d, %d picks, %d gaps, %d words", plan.Size, len(plan.Picks), len(plan.Gaps), len(covered(plan.Picks)))
+	}
+	req.Size = 10
+	v = testVocabulary(20, 2)
+	req.Vocabulary = v
+	plan = PlanQuiz(req, fullPool(v), 1)
+	if plan.Size != 10 || !plan.Complete() || len(covered(plan.Picks)) != 10 {
+		t.Errorf("10 of 20 words: size %d, complete %v, %d words", plan.Size, plan.Complete(), len(covered(plan.Picks)))
 	}
 }
 
@@ -293,17 +355,17 @@ func TestPlanWaygroundCountsEveryVisualQuestion(t *testing.T) {
 	}
 }
 
-func TestRoomForPrefersATextPlace(t *testing.T) {
+func TestRoomForTakesATextPlace(t *testing.T) {
 	p := &planner{buckets: []*bucket{
 		{difficulty: Easy, visual: true, capacity: 2},
 		{difficulty: Easy, capacity: 1, elastic: true},
 	}}
-	if b := p.roomFor(false); b == nil || b.visual {
+	if b := p.roomFor(); b == nil || b.visual {
 		t.Errorf("roomFor = %+v, want the text part", b)
 	}
 	p.buckets[1].gaps = 1
-	if b := p.roomFor(false); b == nil || !b.visual {
-		t.Errorf("roomFor = %+v, want the visual part once the text part is full", b)
+	if b := p.roomFor(); b != nil {
+		t.Errorf("roomFor = %+v, want none once the text part is full", b)
 	}
 }
 
@@ -347,5 +409,20 @@ func TestPlanDependsOnTheSeed(t *testing.T) {
 	}
 	if !differs {
 		t.Error("every seed made the same quiz")
+	}
+}
+
+func TestSpecsForAsksForTheLeftOutWordsFirst(t *testing.T) {
+	plan := Plan{
+		Gaps:     []csvgen.QuestionSpec{{Word: "a", Difficulty: Easy}, {Word: "b", Difficulty: Hard}},
+		Unbanked: []string{"a", "b", "c", "d"},
+	}
+	var words []string
+	for _, spec := range specsFor(plan) {
+		words = append(words, spec.Word)
+	}
+	// The gaps, then one more for each unbanked word: those no gap writes first.
+	if want := []string{"a", "b", "c", "d", "a", "b"}; !slices.Equal(words, want) {
+		t.Errorf("asked for %v, want %v", words, want)
 	}
 }
