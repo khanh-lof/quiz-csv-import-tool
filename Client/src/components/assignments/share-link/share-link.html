@@ -1,5 +1,5 @@
 <div class="share">
-  <nz-qrcode [nzSize]="qrSize()" [nzValue]="url()" class="qr" nzType="svg"/>
+  <nz-qrcode [nzIconSize]="iconSize()" [nzSize]="qrSize()" [nzValue]="url()" class="qr" nzIcon="logo-mark.svg" nzLevel="H" nzType="svg"/>
   <div class="details">
     <p class="code">{{ 'assignments.share.codeLabel' | msg }} <span class="code-text">{{ code() }}</span></p>
     <div class="link-row">

@@ -22,6 +22,9 @@ export class ShareLink {
   readonly qrSize = input(180);
 
   protected readonly url = computed(() => shareUrl(this.code()));
+  // The logo mark in the middle covers about a fifth of the code's width, which level H's error correction
+  // (30% of the modules recoverable) reads through.
+  protected readonly iconSize = computed(() => Math.round(this.qrSize() * 0.22));
 
   private readonly notificationService = inject(NzNotificationService);
   private readonly messages = inject(Messages);
