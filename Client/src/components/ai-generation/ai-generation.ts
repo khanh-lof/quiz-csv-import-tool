@@ -29,6 +29,7 @@ import {
   Validators
 } from '@angular/forms';
 import { NzSegmentedComponent, NzSegmentedItemComponent } from 'ng-zorro-antd/segmented';
+import { SegmentedThumb } from '../segmented-thumb/segmented-thumb';
 import { AIGenerationMode } from '../../models/aigeneration-mode';
 import { Utils } from '../../utils';
 import { AiGenerationRequest } from '../../models/ai-generation-request';
@@ -131,6 +132,7 @@ type LanguageChoices =Pick<ReturnType<FormGroup<AiGenerationForm>['getRawValue']
     NzIconDirective,
     FormsModule,
     NzSegmentedComponent,
+    SegmentedThumb,
     NzSegmentedItemComponent,
     NzInputNumberComponent,
     NzTagComponent,

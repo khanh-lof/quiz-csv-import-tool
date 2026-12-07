@@ -342,13 +342,15 @@ input.ant-input-sm,
 
 /* ===== Segmented switches (nz-segmented) ===== */
 
-/* A pink track holding the options; the chosen one wears the primary button's gradient, and so does the thumb that
-   slides to it, so the gradient travels between the options. */
+/* A pink track holding the options; the chosen one wears the primary button's gradient with white text, and so does
+   the library's thumb that slides to it. The library marks the option it slides to as selected only once the thumb has
+   landed, so each label also gets `qt-picked` from the form's own value, which turns it white at once. Every label
+   has the same weight, so choosing one moves none of the others. */
 .ant-segmented {
   border: 1px solid var(--qt-border-strong);
   background: var(--qt-paper);
   color: var(--qt-text-muted);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .ant-segmented:not(.ant-segmented-disabled):hover,
@@ -356,19 +358,18 @@ input.ant-input-sm,
   background: var(--qt-paper);
 }
 
-.ant-segmented-item:hover:not(.ant-segmented-item-selected):not(.ant-segmented-item-disabled) {
+.ant-segmented-item:hover:not(.ant-segmented-item-selected):not(.qt-picked):not(.ant-segmented-item-disabled) {
   color: var(--qt-text);
 }
 
 .ant-segmented-item-selected,
 .ant-segmented-thumb {
   background: var(--qt-gradient);
-  color: var(--qt-on-gradient);
-  font-weight: 600;
   box-shadow: none;
 }
 
-.ant-segmented-item-selected:hover {
+.ant-segmented-item.qt-picked,
+.ant-segmented-item.qt-picked:hover {
   color: var(--qt-on-gradient);
 }
 

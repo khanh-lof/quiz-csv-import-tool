@@ -67,9 +67,9 @@
         <span class="setting-label">{{ 'play.map.timePerQuestion' | msg }}</span>
         <nz-segmented (ngModelChange)="setTimeMode($event)" [ngModel]="settings().timeMode" [attr.aria-label]="'play.map.timePerQuestion' | msg"
                       nzSize="small">
-          <label nz-segmented-item nzValue="standard">{{ timeModeLabels.standard }}</label>
-          <label nz-segmented-item nzValue="extra">{{ timeModeLabels.extra }}</label>
-          <label nz-segmented-item nzValue="unlimited">{{ timeModeLabels.unlimited }}</label>
+          <label [class.qt-picked]="settings().timeMode === 'standard'" nz-segmented-item nzValue="standard">{{ timeModeLabels.standard }}</label>
+          <label [class.qt-picked]="settings().timeMode === 'extra'" nz-segmented-item nzValue="extra">{{ timeModeLabels.extra }}</label>
+          <label [class.qt-picked]="settings().timeMode === 'unlimited'" nz-segmented-item nzValue="unlimited">{{ timeModeLabels.unlimited }}</label>
         </nz-segmented>
       }
     </div>

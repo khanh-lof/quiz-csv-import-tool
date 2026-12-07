@@ -683,7 +683,11 @@ overlays (modals, confirms, dropdowns, notifications) that render outside any co
 - **Version and what it provides.** ng-zorro-antd is on 22.x, the line that matches Angular 22 (its major
   follows Angular's). Prefer its own component to a hand-made one: a segmented choice is `nz-segmented` (with
   `label[nz-segmented-item]` children, which take any content; clicks land on the label, so specs click the label,
-  not its hidden input; give it an `[attr.aria-label]`, or it reads as "segmented control"), the side menu is
+  not its hidden input; give it an `[attr.aria-label]`, or it reads as "segmented control"; give each label
+  `[class.qt-picked]="<value> === <its value>"` from the form's own value, since the library marks the option
+  selected only once its sliding thumb has landed and the label would stay dark on the gradient meanwhile; and import
+  `SegmentedThumb` from `components/segmented-thumb/` beside it, which works around ng-zorro 22.2.1's thumb appearing
+  at the new option without sliding, on the first change and whenever its frame beats change detection), the side menu is
   `nz-sider` / `nz-drawer`. Since v21 ng-zorro animates with CSS, so the app has neither `@angular/animations` nor
   `provideAnimations*`; since v22 the date components need a date adapter, `provideNzDateFnsAdapter()` in
   `app.config.ts`. Don't use APIs marked deprecated (e.g. popconfirm's `nzOkDanger`: use

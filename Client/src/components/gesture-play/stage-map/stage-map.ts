@@ -4,6 +4,7 @@ import { NzButtonComponent } from 'ng-zorro-antd/button';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzPopconfirmDirective } from 'ng-zorro-antd/popconfirm';
 import { NzSegmentedComponent, NzSegmentedItemComponent } from 'ng-zorro-antd/segmented';
+import { SegmentedThumb } from '../../segmented-thumb/segmented-thumb';
 import { NzSwitchComponent } from 'ng-zorro-antd/switch';
 import { NzTagComponent } from 'ng-zorro-antd/tag';
 import { MessagePipe, Messages } from '../../../i18n/messages';
@@ -50,6 +51,7 @@ interface StageCard {
     NzPopconfirmDirective,
     NzSegmentedItemComponent,
     NzSegmentedComponent,
+    SegmentedThumb,
     NzSwitchComponent,
     NzTagComponent,
     MessagePipe,

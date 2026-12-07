@@ -1,8 +1,8 @@
 <nz-segmented (ngModelChange)="setPreset($event)" [ngModel]="preset()" [attr.aria-label]="'assignments.deadline.pickerLabel' | msg" class="presets">
-  <label nz-segmented-item nzValue="none">{{ 'assignments.deadline.none' | msg }}</label>
-  <label nz-segmented-item nzValue="45m">{{ 'assignments.deadline.in45Minutes' | msg }}</label>
-  <label nz-segmented-item nzValue="today">{{ 'assignments.deadline.endOfToday' | msg }}</label>
-  <label nz-segmented-item nzValue="custom">{{ 'assignments.deadline.custom' | msg }}</label>
+  <label [class.qt-picked]="preset() === 'none'" nz-segmented-item nzValue="none">{{ 'assignments.deadline.none' | msg }}</label>
+  <label [class.qt-picked]="preset() === '45m'" nz-segmented-item nzValue="45m">{{ 'assignments.deadline.in45Minutes' | msg }}</label>
+  <label [class.qt-picked]="preset() === 'today'" nz-segmented-item nzValue="today">{{ 'assignments.deadline.endOfToday' | msg }}</label>
+  <label [class.qt-picked]="preset() === 'custom'" nz-segmented-item nzValue="custom">{{ 'assignments.deadline.custom' | msg }}</label>
 </nz-segmented>
 
 @if (preset() === 'custom') {
