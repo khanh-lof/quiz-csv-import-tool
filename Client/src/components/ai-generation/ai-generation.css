@@ -485,17 +485,19 @@
   }
 
   /* Each switch takes a row of its own, its options sharing it evenly, so none breaks onto a second line. */
-  .page-choices,
-  .page-choices nz-radio-group {
+  .page-choices {
     display: flex;
     width: 100%;
   }
 
-  .page-choices label[nz-radio-button] {
+  .page-choices nz-segmented {
+    display: block;
+    width: 100%;
+  }
+
+  .page-choices label[nz-segmented-item] {
     flex: 1;
-    padding-inline: 8px;
-    font-size: 15px;
-    text-align: center;
+    min-width: 0;
     white-space: nowrap;
   }
 

@@ -28,7 +28,7 @@ import {
   ValidatorFn,
   Validators
 } from '@angular/forms';
-import { NzRadioComponent, NzRadioGroupComponent } from 'ng-zorro-antd/radio';
+import { NzSegmentedComponent, NzSegmentedItemComponent } from 'ng-zorro-antd/segmented';
 import { AIGenerationMode } from '../../models/aigeneration-mode';
 import { Utils } from '../../utils';
 import { AiGenerationRequest } from '../../models/ai-generation-request';
@@ -130,8 +130,8 @@ type LanguageChoices =Pick<ReturnType<FormGroup<AiGenerationForm>['getRawValue']
     NzButtonComponent,
     NzIconDirective,
     FormsModule,
-    NzRadioGroupComponent,
-    NzRadioComponent,
+    NzSegmentedComponent,
+    NzSegmentedItemComponent,
     NzInputNumberComponent,
     NzTagComponent,
     GestureStageCard,

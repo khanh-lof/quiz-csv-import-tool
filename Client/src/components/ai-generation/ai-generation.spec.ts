@@ -322,9 +322,9 @@ describe('AiGeneration', () => {
     const element = (): HTMLElement => fixture.nativeElement;
     const control = (name: string) => page.formGroup.get(name)!;
     const chooseLanguage = (label: string): void => {
-      const radio = Array.from(element().querySelectorAll<HTMLElement>('.page-toolbar label[nz-radio-button]'))
+      const radio = Array.from(element().querySelectorAll<HTMLElement>('.page-toolbar label[nz-segmented-item]'))
         .find(candidate => candidate.textContent?.includes(label))!;
-      radio.querySelector('input')!.click();
+      radio.click();
       fixture.detectChanges();
     };
 
@@ -334,7 +334,7 @@ describe('AiGeneration', () => {
       expect(toolbar.firstElementChild?.classList).toContain('page-choices');
       expect(toolbar.lastElementChild?.tagName.toLowerCase()).toBe('kt-quiz-usage-guide');
       const languageSwitch = toolbar.querySelector('.page-choices')!.firstElementChild!;
-      expect(Array.from(languageSwitch.querySelectorAll('label[nz-radio-button]')).map(label => label.textContent?.replace(/\s+/g, '')))
+      expect(Array.from(languageSwitch.querySelectorAll('label[nz-segmented-item]')).map(label => label.textContent?.replace(/\s+/g, '')))
         .toEqual(['中TiếngTrung', 'ENTiếngAnh']);
       expect(control('language').value).toBe(QuizLanguage.Chinese);
       expect(element().textContent).toContain('Hỏi chữ Hán');

@@ -1499,7 +1499,7 @@ describe('GesturePlay', () => {
         openShared(lan);
 
         expect(text()).toContain('Thời gian mỗi câu: Thêm giờ (×1,5)');
-        expect(element().querySelector('nz-radio-group')).toBeNull();
+        expect(element().querySelector('nz-segmented')).toBeNull();
         expect(element().querySelector('.reset-button')).toBeNull();
         // The sound switch is the student's own.
         expect(element().querySelector('nz-switch')).not.toBeNull();

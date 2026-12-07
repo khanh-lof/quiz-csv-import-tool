@@ -7,7 +7,8 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { NgOptimizedImage } from '@angular/common';
+import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   NavigationCancel,
   NavigationEnd,
@@ -21,7 +22,9 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, filter, finalize, map, of } from 'rxjs';
 import { NzBreadCrumbComponent, NzBreadCrumbItemComponent } from 'ng-zorro-antd/breadcrumb';
+import { NzDrawerComponent, NzDrawerContentDirective } from 'ng-zorro-antd/drawer';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
+import { NzSiderComponent } from 'ng-zorro-antd/layout';
 import { NzMenuDirective, NzMenuItemComponent, NzSubMenuComponent } from 'ng-zorro-antd/menu';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { AuthService } from '../../services/auth.service';
@@ -117,25 +120,30 @@ export function breadcrumbFor(url: string): Crumb[] {
 const PAGE_LOADING_DELAY_MS = 200;
 
 const COLLAPSED_STORAGE_KEY = 'workspace-nav-collapsed';
-// Below this width the side menu starts collapsed, and opening it lays it over the page instead of beside it.
+// Below this width the side menu is a drawer over the page instead of a column beside it.
 const NARROW_QUERY = '(max-width: 767px)';
 
-// Frame shared by the vocabulary table, the AI pages and the assignment pages: a collapsible side menu (the
-// pages, grouped as inline submenus, and the account action), the breadcrumb and the title. Switching is plain
+// Frame shared by the vocabulary table, the AI pages and the assignment pages: a side menu (the pages, grouped as
+// inline submenus, and the account action), collapsible in an nz-sider or, on a phone, in an nz-drawer, the
+// breadcrumb and the title. Switching is plain
 // router navigation, so the auth guard sends an anonymous user to log in, and a refused navigation simply
 // leaves the current item highlighted.
 @Component({
   selector: 'kt-quiz-workspace',
   imports: [
     NgOptimizedImage,
+    NgTemplateOutlet,
     RouterOutlet,
     RouterLink,
     NzBreadCrumbComponent,
     NzBreadCrumbItemComponent,
+    NzDrawerComponent,
+    NzDrawerContentDirective,
     NzIconDirective,
     NzMenuDirective,
     NzMenuItemComponent,
     NzSubMenuComponent,
+    NzSiderComponent,
     MessagePipe
   ],
   templateUrl: './workspace.html',
@@ -160,23 +168,21 @@ export class Workspace {
   protected readonly mode = computed(() => this.modeOf(this.url()));
   protected readonly breadcrumb = computed(() => breadcrumbFor(this.url()));
 
-  protected readonly narrow = matchMedia(NARROW_QUERY).matches;
-  protected readonly collapsed = signal(this.narrow || this.storedCollapsed());
+  // Followed live, so turning a tablet or resizing the window moves the menu between the column and the drawer.
+  protected readonly narrow = toSignal(
+    inject(BreakpointObserver).observe(NARROW_QUERY).pipe(map(state => state.matches)),
+    { initialValue: matchMedia(NARROW_QUERY).matches }
+  );
+  // The column's collapse, remembered; the drawer is closed until the menu button opens it.
+  protected readonly collapsed = signal(this.storedCollapsed());
+  protected readonly menuOpen = signal(false);
+  // The drawer always shows the whole menu.
+  protected readonly menuCollapsed = computed(() => !this.narrow() && this.collapsed());
   protected readonly loggingOut = signal(false);
   protected readonly pageLoading = signal(false);
   private pageLoadingTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    // The phone's menu drawer covers the page, so it must not stay open over the page that Back or Forward brings.
-    this.router.events.pipe(
-      filter(event => event instanceof NavigationEnd),
-      takeUntilDestroyed()
-    ).subscribe(() => {
-      if (this.narrow && !this.collapsed()) {
-        this.collapsed.set(true);
-      }
-    });
-
     // Only the download of a lazy page is waited on: the guards run outside it, so the overlay never covers the
     // unsaved-changes confirmation.
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
@@ -204,23 +210,24 @@ export class Workspace {
     return 'pages' in entry;
   }
 
-  protected toggleCollapsed(): void {
+  // The head's switch collapses or expands the column; on a phone it and the menu button close or open the drawer.
+  protected toggleMenu(): void {
+    if (this.narrow()) {
+      this.menuOpen.update(open => !open);
+      return;
+    }
     this.collapsed.update(collapsed => !collapsed);
-    // A phone always starts collapsed, so only the wide layout's choice is remembered.
-    if (!this.narrow) {
-      try {
-        localStorage.setItem(COLLAPSED_STORAGE_KEY, String(this.collapsed()));
-      } catch {
-        // Remembering the choice is only a convenience.
-      }
+    try {
+      localStorage.setItem(COLLAPSED_STORAGE_KEY, String(this.collapsed()));
+    } catch {
+      // Remembering the choice is only a convenience.
     }
   }
 
-  // On a phone the open menu covers the page, so picking a page closes it again.
+  // On a phone the drawer covers the page, so picking a page closes it, even one the guard refuses. A navigation
+  // that is not the menu's (Back, Forward) closes it too: the drawer's nzCloseOnNavigation.
   protected onMenuClick(): void {
-    if (this.narrow && !this.collapsed()) {
-      this.collapsed.set(true);
-    }
+    this.menuOpen.set(false);
   }
 
   protected isLoggedIn(): boolean {

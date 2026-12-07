@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, model, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DisabledTimeConfig, NzDatePickerComponent } from 'ng-zorro-antd/date-picker';
-import { NZ_I18N, vi_VN } from 'ng-zorro-antd/i18n';
-import { NzRadioComponent, NzRadioGroupComponent } from 'ng-zorro-antd/radio';
+import { NzSegmentedComponent, NzSegmentedItemComponent } from 'ng-zorro-antd/segmented';
 import { MessagePipe, Messages } from '../../../i18n/messages';
 import { formatClose } from '../../../models/assignment';
 import { deadlineFromPreset, DeadlinePreset } from './deadline-picker-logic';
@@ -12,11 +11,7 @@ import { deadlineFromPreset, DeadlinePreset } from './deadline-picker-logic';
 // starts over, or one that edits an existing closing time) is shown as the custom time.
 @Component({
   selector: 'kt-quiz-deadline-picker',
-  imports: [FormsModule, MessagePipe, NzDatePickerComponent, NzRadioComponent, NzRadioGroupComponent],
-  providers: [{
-    provide: NZ_I18N,
-    useValue: vi_VN
-  }],
+  imports: [FormsModule, MessagePipe, NzDatePickerComponent, NzSegmentedComponent, NzSegmentedItemComponent],
   templateUrl: './deadline-picker.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './deadline-picker.css',

@@ -32,7 +32,7 @@ describe('DeadlinePicker', () => {
   }
 
   async function choose(index: number): Promise<void> {
-    root().querySelectorAll<HTMLInputElement>('input[type="radio"]')[index].click();
+    root().querySelectorAll<HTMLElement>('label[nz-segmented-item]')[index].click();
     await settle();
   }
 

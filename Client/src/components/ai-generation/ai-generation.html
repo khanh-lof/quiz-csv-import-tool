@@ -5,17 +5,17 @@
        they head the page on the left, the guide on the right. -->
   <div class="page-toolbar">
     <div class="page-choices">
-      <nz-radio-group [formControl]="formGroup.controls.language" [attr.aria-label]="'common.language' | msg" class="language-switch"
-                      nzButtonStyle="solid" nzSize="large">
+      <nz-segmented [formControl]="formGroup.controls.language" [attr.aria-label]="'common.language' | msg" class="language-switch"
+                    nzSize="large">
         @for (option of languages; track option.value) {
-          <label [nzValue]="option.value" nz-radio-button><span class="language-tag">{{ option.tag }}</span>{{ option.labelKey | msg }}</label>
+          <label [nzValue]="option.value" nz-segmented-item><span class="language-tag">{{ option.tag }}</span>{{ option.labelKey | msg }}</label>
         }
-      </nz-radio-group>
-      <nz-radio-group [formControl]="formGroup.controls.AIMode" [attr.aria-label]="'ai.label.mode' | msg" nzButtonStyle="solid"
-                      nzSize="large">
-        <label [nzValue]="AIGenerationMode.Auto" nz-radio-button>{{ 'ai.generation.modeAuto' | msg }}</label>
-        <label [nzValue]="AIGenerationMode.Formatted" nz-radio-button>{{ language.formattedLabelKey | msg }}</label>
-      </nz-radio-group>
+      </nz-segmented>
+      <nz-segmented [formControl]="formGroup.controls.AIMode" [attr.aria-label]="'ai.label.mode' | msg"
+                    nzSize="large">
+        <label [nzValue]="AIGenerationMode.Auto" nz-segmented-item>{{ 'ai.generation.modeAuto' | msg }}</label>
+        <label [nzValue]="AIGenerationMode.Formatted" nz-segmented-item>{{ language.formattedLabelKey | msg }}</label>
+      </nz-segmented>
     </div>
     <kt-quiz-usage-guide>
       <ol>
@@ -57,11 +57,10 @@
                   </nz-select>
                   @if (formGroup.controls.courseType.value === CourseType.Hsk) {
                     <!-- HSK 2.0 has 6 levels and the original Giáo trình chuẩn HSK; HSK 3.0 has 9 and its own books. -->
-                    <nz-radio-group [formControl]="formGroup.controls.hskStandard" [attr.aria-label]="'ai.generation.hskStandard' | msg"
-                                    nzButtonStyle="solid">
-                      <label [nzValue]="HskStandard.V2" nz-radio-button>2.0</label>
-                      <label [nzValue]="HskStandard.V3" nz-radio-button>3.0</label>
-                    </nz-radio-group>
+                    <nz-segmented [formControl]="formGroup.controls.hskStandard" [attr.aria-label]="'ai.generation.hskStandard' | msg">
+                      <label [nzValue]="HskStandard.V2" nz-segmented-item>2.0</label>
+                      <label [nzValue]="HskStandard.V3" nz-segmented-item>3.0</label>
+                    </nz-segmented>
                   }
                 </div>
                 <ng-container

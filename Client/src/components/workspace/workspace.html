@@ -1,92 +1,104 @@
-<div class="workspace-shell">
-  <div [class.collapsed]="collapsed()" class="sidebar-slot">
-    <nav [class.collapsed]="collapsed()" aria-label="Menu" class="qt-sidebar sidebar">
-      <!-- The items stay unselectable on click: the pages are highlighted from the route alone
-           (nzMatchRouter), so a refused navigation leaves the current page highlighted, and its group with it.
-           The groups are open whenever the menu is, so the whole menu shows at once; collapsed, they are
-           fly-outs, which must start closed. -->
-      <!-- The logo, then the collapse switch, an icon alone; collapsed, only the switch stays. -->
-      <div class="sidebar-head">
-        @if (!collapsed()) {
-          <a class="brand" routerLink="/quiz">
-            <img alt="QuizTool" class="brand-logo" height="84" ngSrc="logo.webp" priority width="84"/>
-          </a>
-        }
-        <button (click)="toggleCollapsed()" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="(collapsed() ? 'app.workspace.expandMenu' : 'app.workspace.collapseMenu') | msg"
-                class="collapse-toggle" type="button">
-          <nz-icon [nzType]="collapsed() ? 'double-right' : 'double-left'" nzTheme="outline"/>
-        </button>
-      </div>
+<!-- The menu is drawn once and placed by the screen's width: beside the page in a collapsible nz-sider, or, on a
+     phone, in an nz-drawer over the page (its mask closes it, and so do Esc and every navigation). -->
+<ng-template #menu>
+  <nav [class.collapsed]="menuCollapsed()" aria-label="Menu" class="qt-sidebar sidebar">
+    <!-- The items stay unselectable on click: the pages are highlighted from the route alone
+         (nzMatchRouter), so a refused navigation leaves the current page highlighted, and its group with it.
+         The groups are open whenever the menu is, so the whole menu shows at once; collapsed, they are
+         fly-outs, which must start closed. -->
+    <!-- The logo, then the collapse switch, an icon alone; collapsed, only the switch stays. -->
+    <div class="sidebar-head">
+      @if (!menuCollapsed()) {
+        <a class="brand" routerLink="/quiz">
+          <img alt="QuizTool" class="brand-logo" height="84" ngSrc="logo.webp" priority width="84"/>
+        </a>
+      }
+      <button (click)="toggleMenu()" [attr.aria-expanded]="!menuCollapsed()" [attr.aria-label]="(menuCollapsed() ? 'app.workspace.expandMenu' : 'app.workspace.collapseMenu') | msg"
+              class="collapse-toggle" type="button">
+        <nz-icon [nzType]="menuCollapsed() ? 'double-right' : 'double-left'" nzTheme="outline"/>
+      </button>
+    </div>
 
-      <ul (nzClick)="onMenuClick()" [nzInlineCollapsed]="collapsed()" [nzSelectable]="false" class="workspace-nav" nz-menu
-          nzMode="inline">
-        @for (entry of nav; track entry.label) {
-          @if (isGroup(entry)) {
-            <li [nzIcon]="entry.icon" [nzOpen]="!collapsed()" [nzTitle]="entry.label | msg" nz-submenu>
-              <ul>
-                @for (page of entry.pages; track page.route) {
-                  <li nz-menu-item nzMatchRouter>
-                    <nz-icon [nzType]="page.icon" nzTheme="outline"/>
-                    <span><a [routerLink]="page.route">{{ page.label | msg }}</a></span>
-                  </li>
-                }
-              </ul>
-            </li>
-          } @else {
-            <li nz-menu-item nzMatchRouter>
-              <nz-icon [nzType]="entry.icon" nzTheme="outline"/>
-              <span><a [routerLink]="entry.route">{{ entry.label | msg }}</a></span>
-            </li>
-          }
-        }
-      </ul>
-
-      <!-- The account action sits at the foot of the menu. The table works anonymously,
-           so logging in is optional; the AI pages ask for it on their own. -->
-      @if (isLoggedIn()) {
-        @if (collapsed()) {
-          <!-- Collapsed, the avatar works like the menu's groups: hovering it opens a fly-out with the logout item. -->
-          <ul [nzInlineCollapsed]="true" [nzSelectable]="false" class="account-menu" nz-menu nzMode="inline">
-            <li [attr.title]="username()" [nzTitle]="username()" nz-submenu nzIcon="user">
-              <ul>
-                <li (click)="logout()" [nzDisabled]="loggingOut()" nz-menu-item>
-                  <nz-icon nzTheme="outline" nzType="logout"/>
-                  <span>{{ 'app.workspace.logout' | msg }}</span>
+    <ul (nzClick)="onMenuClick()" [nzInlineCollapsed]="menuCollapsed()" [nzSelectable]="false" class="workspace-nav" nz-menu
+        nzMode="inline">
+      @for (entry of nav; track entry.label) {
+        @if (isGroup(entry)) {
+          <li [nzIcon]="entry.icon" [nzOpen]="!menuCollapsed()" [nzTitle]="entry.label | msg" nz-submenu>
+            <ul>
+              @for (page of entry.pages; track page.route) {
+                <li nz-menu-item nzMatchRouter>
+                  <nz-icon [nzType]="page.icon" nzTheme="outline"/>
+                  <span><a [routerLink]="page.route">{{ page.label | msg }}</a></span>
                 </li>
-              </ul>
-            </li>
-          </ul>
+              }
+            </ul>
+          </li>
         } @else {
-          <div class="account">
-            <span aria-hidden="true" class="account-avatar">
-              <nz-icon nzTheme="outline" nzType="user"/>
-            </span>
-            <span class="account-name">{{ username() }}</span>
-            <button (click)="logout()" [attr.aria-label]="'app.workspace.logout' | msg" [disabled]="loggingOut()"
-                    [title]="'app.workspace.logout' | msg" class="account-logout" type="button">
-              <nz-icon nzTheme="outline" nzType="logout"/>
-            </button>
-          </div>
+          <li nz-menu-item nzMatchRouter>
+            <nz-icon [nzType]="entry.icon" nzTheme="outline"/>
+            <span><a [routerLink]="entry.route">{{ entry.label | msg }}</a></span>
+          </li>
         }
-      } @else {
-        <ul [nzInlineCollapsed]="collapsed()" [nzSelectable]="false" class="sidebar-foot" nz-menu nzMode="inline">
-          <li (click)="login()" nz-menu-item>
-            <nz-icon nzTheme="outline" nzType="login"/>
-            <span>{{ 'app.workspace.login' | msg }}</span>
+      }
+    </ul>
+
+    <!-- The account action sits at the foot of the menu. The table works anonymously,
+         so logging in is optional; the AI pages ask for it on their own. -->
+    @if (isLoggedIn()) {
+      @if (menuCollapsed()) {
+        <!-- Collapsed, the avatar works like the menu's groups: hovering it opens a fly-out with the logout item. -->
+        <ul [nzInlineCollapsed]="true" [nzSelectable]="false" class="account-menu" nz-menu nzMode="inline">
+          <li [attr.title]="username()" [nzTitle]="username()" nz-submenu nzIcon="user">
+            <ul>
+              <li (click)="logout()" [nzDisabled]="loggingOut()" nz-menu-item>
+                <nz-icon nzTheme="outline" nzType="logout"/>
+                <span>{{ 'app.workspace.logout' | msg }}</span>
+              </li>
+            </ul>
           </li>
         </ul>
+      } @else {
+        <div class="account">
+          <span aria-hidden="true" class="account-avatar">
+            <nz-icon nzTheme="outline" nzType="user"/>
+          </span>
+          <span class="account-name">{{ username() }}</span>
+          <button (click)="logout()" [attr.aria-label]="'app.workspace.logout' | msg" [disabled]="loggingOut()"
+                  [title]="'app.workspace.logout' | msg" class="account-logout" type="button">
+            <nz-icon nzTheme="outline" nzType="logout"/>
+          </button>
+        </div>
       }
-    </nav>
-  </div>
+    } @else {
+      <ul [nzInlineCollapsed]="menuCollapsed()" [nzSelectable]="false" class="sidebar-foot" nz-menu nzMode="inline">
+        <li (click)="login()" nz-menu-item>
+          <nz-icon nzTheme="outline" nzType="login"/>
+          <span>{{ 'app.workspace.login' | msg }}</span>
+        </li>
+      </ul>
+    }
+  </nav>
+</ng-template>
 
-  @if (narrow && !collapsed()) {
-    <div (click)="toggleCollapsed()" aria-hidden="true" class="menu-backdrop"></div>
+<div class="workspace-shell">
+  @if (narrow()) {
+    <nz-drawer (nzOnClose)="menuOpen.set(false)" [nzBodyStyle]="{ padding: '0' }" [nzClosable]="false"
+               [nzVisible]="menuOpen()" nzPlacement="left" nzWidth="min(260px, 80vw)" nzWrapClassName="workspace-drawer">
+      <ng-container *nzDrawerContent>
+        <ng-container [ngTemplateOutlet]="menu"/>
+      </ng-container>
+    </nz-drawer>
+  } @else {
+    <nz-sider [nzCollapsed]="collapsed()" [nzCollapsedWidth]="80" [nzTrigger]="null" [nzWidth]="220" class="workspace-sider"
+              nzCollapsible nzTheme="light">
+      <ng-container [ngTemplateOutlet]="menu"/>
+    </nz-sider>
   }
 
   <div class="center-container">
     <div class="page-bar">
-      @if (narrow) {
-        <button (click)="toggleCollapsed()" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="'app.workspace.expandMenu' | msg"
+      @if (narrow()) {
+        <button (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()" [attr.aria-label]="'app.workspace.expandMenu' | msg"
                 class="menu-open" type="button">
           <nz-icon nzTheme="outline" nzType="menu"/>
         </button>

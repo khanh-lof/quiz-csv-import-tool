@@ -340,32 +340,36 @@ input.ant-input-sm,
   border-color: var(--qt-error);
 }
 
-/* ===== Radio buttons (the segmented switches) ===== */
+/* ===== Segmented switches (nz-segmented) ===== */
 
-.ant-radio-button-wrapper {
-  border-color: var(--qt-border-strong);
+/* A pink track holding the options; the chosen one wears the primary button's gradient, and so does the thumb that
+   slides to it, so the gradient travels between the options. */
+.ant-segmented {
+  border: 1px solid var(--qt-border-strong);
+  background: var(--qt-paper);
   color: var(--qt-text-muted);
   font-weight: 500;
-  transition: background-color var(--qt-transition), color var(--qt-transition);
 }
 
-.ant-radio-button-wrapper:not(.ant-radio-button-wrapper-checked):not(.ant-radio-button-wrapper-disabled):hover {
+.ant-segmented:not(.ant-segmented-disabled):hover,
+.ant-segmented:not(.ant-segmented-disabled):focus {
+  background: var(--qt-paper);
+}
+
+.ant-segmented-item:hover:not(.ant-segmented-item-selected):not(.ant-segmented-item-disabled) {
   color: var(--qt-text);
-  background: var(--qt-surface);
 }
 
-/* The checked option of a switch wears the primary button's gradient; the divider beside it is hidden so the
-   gradient reaches its edge. */
-.ant-radio-group-solid .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled),
-.ant-radio-group-solid .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled):hover {
+.ant-segmented-item-selected,
+.ant-segmented-thumb {
   background: var(--qt-gradient);
-  border-color: transparent;
   color: var(--qt-on-gradient);
   font-weight: 600;
+  box-shadow: none;
 }
 
-.ant-radio-group-solid .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled)::before {
-  background-color: transparent;
+.ant-segmented-item-selected:hover {
+  color: var(--qt-on-gradient);
 }
 
 /* ===== Cards and panels ===== */
@@ -419,6 +423,23 @@ input.ant-input-sm,
   border-radius: 0 var(--qt-radius-lg) var(--qt-radius-lg) 0;
   background: var(--qt-sheet);
   box-shadow: var(--qt-card-shadow);
+}
+
+/* The nz-sider only gives the panel its column and width: the panel draws itself. */
+.workspace-sider.ant-layout-sider {
+  background: transparent;
+}
+
+/* On a phone the panel fills the nz-drawer, which already draws the sheet's edge, over a plum veil. */
+.workspace-drawer .ant-drawer-mask {
+  background: rgba(47, 42, 61, 0.3);
+}
+
+.workspace-drawer .qt-sidebar {
+  min-height: 100%;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .qt-sidebar .ant-menu,

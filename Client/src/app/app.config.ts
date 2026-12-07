@@ -16,7 +16,6 @@ import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr }
 import { AuthInterceptor } from '../services/auth.interceptor';
 import { finalize, firstValueFrom, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { AuthService } from '../services/auth.service';
 import { provideNzConfig } from 'ng-zorro-antd/core/config';
 import { provideNzDateFnsAdapter } from 'ng-zorro-antd/core/time';
@@ -28,7 +27,6 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideAnimationsAsync(),
     // A navigation refused by a guard (the "Ghép bộ thủ" edits) after the browser's Back has already moved the
     // URL must move the browser back to the entry it left, not overwrite the entry Back landed on.
     provideRouter(routes, withRouterConfig({ canceledNavigationResolution: 'computed' })),

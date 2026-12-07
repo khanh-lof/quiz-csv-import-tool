@@ -79,9 +79,13 @@ top, the collapse switch: a double-left/double-right icon button), a breadcrumb 
 assignment's leaderboard, which is why that page has no back link) and the title. The pages are highlighted via
 `nzMatchRouter`, "Chơi game" never is because it leaves the frame for the full-screen `/play` page (see
 [Gesture quiz](#gesture-quiz-play)). The groups are open whenever the menu is; collapsed, the menu shows only
-icons and the groups become fly-outs. The wide layout remembers the collapse in `localStorage`
-(`workspace-nav-collapsed`); under 768px the menu is hidden behind a button beside the title and opens as a
-drawer over the page (with a backdrop that closes it) until a page is picked or Back/Forward changes the page. The menu navigates between its child routes
+icons and the groups become fly-outs. The menu is one `ng-template` placed by the screen's width, which the CDK's
+`BreakpointObserver` follows live (`narrow`, under 768px): on a wide screen in an `nz-sider` (220px, 80px collapsed,
+`nzTrigger` null since the head's switch toggles it), whose collapse is remembered in `localStorage`
+(`workspace-nav-collapsed`); on a phone in an `nz-drawer` from the left, opened by a button beside the title
+(`menuOpen`) and closed by its mask, Esc, picking a page, or any other navigation (the drawer's own
+`nzCloseOnNavigation`), always showing the whole menu (`menuCollapsed` is false there). The sider's background and
+the drawer's mask and panel are global styles (`.workspace-sider`, `.workspace-drawer` in `styles.css`). The menu navigates between its child routes
 `/quiz` (`VocabularyTable`), `/ai` (`AiGeneration`, `src/components/ai-generation/`), `/ai-history` (`AiJobs`, below) and the teacher's
 `/assignments` pages (see [Giao bài](#giao-bài-assignments)); `WorkspaceMode` knows all four, and logging out
 on any page but `/quiz`, which all need a login, falls back to `/quiz`. The AI
@@ -142,7 +146,7 @@ formatted mode shows only the photos, their zone sized to the free height at 128
 Game options open, or 6 photos in the formatted mode, the page fits a 14" laptop's browser (1280×650) without
 scrolling, the menu open; keep it so when adding to the form.
 
-**Language.** The page's first choice, a large segmented switch on the left of the guide button (`.page-toolbar`),
+**Language.** The page's first choice, a large `nz-segmented` on the left of the guide button (`.page-toolbar`),
 each option with its tag ("中", "EN"), is the `language` control: `models/quiz-language.ts` (`QuizLanguage`,
 `LANGUAGES` with each language's tag, courses and the formatted mode's name, `teachesCourse`, `offersExportType`)
 decides the course options (each language's, `offersCourse`; never "Khác", which only the history's filter keeps for
@@ -550,7 +554,7 @@ routes added for this (see above for their guards).
   same quiz from `/play`. It
   works on a closed assignment, and a missing one gets an error card with a link to `/assignments`.
 - **Inputs added to the map and the result.** `GestureStageMap`: `lockedTimeMode` (the teacher's mode, shown as
-  text instead of the radios), `allowReset` (false hides "Chơi lại từ đầu": a student's results are the
+  text instead of the segmented switch), `allowReset` (false hides "Chơi lại từ đầu": a student's results are the
   teacher's), `allOpen`, and a content projection above its summary. `GestureStageResult`: `saveState`.
 
 - **The stage lock.** An assignment's `stageLock` (`sequential` | `open`, `StageLock` in `models/assignment.ts`) reaches
@@ -601,12 +605,12 @@ page and the students' board:
   (`DeadlinePicker`) and the time mode (all students share it); "Xem thử" there opens the plain job,
   `/play/<job id>`, in a new tab. After `create` the dialog shows the link (`ShareLink`), "Xem thử" (now
   `/play/preview/<id>`) and "Xem bảng xếp hạng". It starts over each time it is opened.
-- `DeadlinePicker` (`deadline-picker/`: `value = model<Date | null>()`) offers no closing time, 45 minutes,
-  the end of today, or a time picked with a native `datetime-local` input (no `nz-date-picker`). The presets are
-  the pure `deadlineFromPreset(preset, now, custom)` in `deadline-picker-logic.ts` (the end of today is 23:59,
-  or of tomorrow when under 10 minutes of today are left), with `toLocalInputValue`/`fromLocalInputValue`,
-  which refuses a date that does not exist (31 February). A closing time in the past is flagged, since the
-  server refuses it.
+- `DeadlinePicker` (`deadline-picker/`: `value = model<Date | null>()`) offers, in an `nz-segmented`, no closing
+  time, 45 minutes, the end of today, or a time of the teacher's own, picked with an `nz-date-picker` (`nzShowTime`,
+  `HH:mm dd/MM/yyyy`, past days and times disabled). The presets are the pure
+  `deadlineFromPreset(preset, now, custom)` in `deadline-picker-logic.ts` (the end of today is 23:59, or of
+  tomorrow when under 10 minutes of today are left). A closing time in the past is flagged, since the server
+  refuses it.
 - `ShareLink` (`share-link/`: inputs `code`, `qrSize`) shows the link with a copy button (the field is selected
   for Ctrl+C when the clipboard is not available), an `nz-qrcode` of it and the code.
 - `AssignmentList` (`assignment-list/`, `/assignments`): a table of the assignments, newest first, with the
@@ -667,7 +671,7 @@ overlays (modals, confirms, dropdowns, notifications) that render outside any co
   one light pink accent (`--qt-accent`, with `-dark` and `-soft`) for the selection, `--qt-accent-ink` where the
   accent is text (links, the selected page), and a blue focus ring
   (`--qt-focus`). `--qt-paper` and `--qt-surface` are the flat pink tints for fills. The pink-to-blue
-  `--qt-gradient` fills the primary button and the checked option of a switch, with white text; no hover lifts. The UI font is
+  `--qt-gradient` fills the primary button and the chosen option of a segmented switch, with white text; no hover lifts. The UI font is
   Be Vietnam Pro; headings (`h1`–`h3`, card, modal and notification titles) use `--qt-font-display`, Bricolage
   Grotesque (both loaded in `index.html`). The logo (`public/logo.webp`, tab icon `public/favicon.ico`) heads the side menu, the login card and
   the loader.
@@ -676,6 +680,15 @@ overlays (modals, confirms, dropdowns, notifications) that render outside any co
   background, the `.qt-centered-page` layout helper, `.text-error`, and global overrides of `.ant-*`
   classes for what Less variables can't express (the primary gradient, flat secondary buttons, the segmented
   switches' gradient, the focus ring, the side menu's panel).
+- **Version and what it provides.** ng-zorro-antd is on 22.x, the line that matches Angular 22 (its major
+  follows Angular's). Prefer its own component to a hand-made one: a segmented choice is `nz-segmented` (with
+  `label[nz-segmented-item]` children, which take any content; clicks land on the label, so specs click the label,
+  not its hidden input; give it an `[attr.aria-label]`, or it reads as "segmented control"), the side menu is
+  `nz-sider` / `nz-drawer`. Since v21 ng-zorro animates with CSS, so the app has neither `@angular/animations` nor
+  `provideAnimations*`; since v22 the date components need a date adapter, `provideNzDateFnsAdapter()` in
+  `app.config.ts`. Don't use APIs marked deprecated (e.g. popconfirm's `nzOkDanger`: use
+  `[nzOkButtonProps]="{ nzDanger: true }"`). `NzI18nService` is a root singleton, so a component-level `NZ_I18N`
+  provider does nothing.
 - The workspace frame draws each page's title (the breadcrumb's last crumb, as an `h1`, with the crumbs before it
   above): pages inside the frame have no title of their own.
   `--qt-font-han` is the font stack of the gesture quiz's hanzi: Latin UI fonts first (they have no CJK

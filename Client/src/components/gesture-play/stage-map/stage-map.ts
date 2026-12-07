@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { NzButtonComponent } from 'ng-zorro-antd/button';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzPopconfirmDirective } from 'ng-zorro-antd/popconfirm';
-import { NzRadioComponent, NzRadioGroupComponent } from 'ng-zorro-antd/radio';
+import { NzSegmentedComponent, NzSegmentedItemComponent } from 'ng-zorro-antd/segmented';
 import { NzSwitchComponent } from 'ng-zorro-antd/switch';
 import { NzTagComponent } from 'ng-zorro-antd/tag';
 import { MessagePipe, Messages } from '../../../i18n/messages';
@@ -48,8 +48,8 @@ interface StageCard {
     NzButtonComponent,
     NzIconDirective,
     NzPopconfirmDirective,
-    NzRadioComponent,
-    NzRadioGroupComponent,
+    NzSegmentedItemComponent,
+    NzSegmentedComponent,
     NzSwitchComponent,
     NzTagComponent,
     MessagePipe,

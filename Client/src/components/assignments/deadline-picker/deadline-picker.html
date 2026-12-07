@@ -1,9 +1,9 @@
-<nz-radio-group (ngModelChange)="setPreset($event)" [ngModel]="preset()" class="presets" nzButtonStyle="solid">
-  <label nz-radio-button nzValue="none">{{ 'assignments.deadline.none' | msg }}</label>
-  <label nz-radio-button nzValue="45m">{{ 'assignments.deadline.in45Minutes' | msg }}</label>
-  <label nz-radio-button nzValue="today">{{ 'assignments.deadline.endOfToday' | msg }}</label>
-  <label nz-radio-button nzValue="custom">{{ 'assignments.deadline.custom' | msg }}</label>
-</nz-radio-group>
+<nz-segmented (ngModelChange)="setPreset($event)" [ngModel]="preset()" [attr.aria-label]="'assignments.deadline.pickerLabel' | msg" class="presets">
+  <label nz-segmented-item nzValue="none">{{ 'assignments.deadline.none' | msg }}</label>
+  <label nz-segmented-item nzValue="45m">{{ 'assignments.deadline.in45Minutes' | msg }}</label>
+  <label nz-segmented-item nzValue="today">{{ 'assignments.deadline.endOfToday' | msg }}</label>
+  <label nz-segmented-item nzValue="custom">{{ 'assignments.deadline.custom' | msg }}</label>
+</nz-segmented>
 
 @if (preset() === 'custom') {
   <nz-date-picker (ngModelChange)="setCustom($event)" [ngModel]="customDate()" [nzAllowClear]="false"

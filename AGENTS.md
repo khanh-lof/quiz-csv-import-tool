@@ -12,7 +12,7 @@ exercise page, "Ghép bộ thủ" (the learner completes each character of the l
 missing component, see [Ghép bộ thủ](#ghép-bộ-thủ-the-radicals-exercise)). It is one git repo holding two independently built
 and independently deployed projects, plus an optional browser extension:
 
-- `Client/` — Angular 22 SPA (standalone components, ng-zorro-antd).
+- `Client/` — Angular 22 SPA (standalone components, ng-zorro-antd 22).
 - `Server/` — Go (`net/http`) API with MongoDB persistence. Runs as a standalone binary / Docker
   image (`Server/Dockerfile`).
 - `Extension/` — Chrome extension (plain JS, loaded unpacked, not deployed) that imports and

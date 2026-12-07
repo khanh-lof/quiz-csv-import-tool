@@ -65,12 +65,12 @@
         <span><span class="setting-label">{{ 'play.map.timePerQuestion' | msg }}:</span> {{ timeModeLabels[locked] }}</span>
       } @else {
         <span class="setting-label">{{ 'play.map.timePerQuestion' | msg }}</span>
-        <nz-radio-group (ngModelChange)="setTimeMode($event)" [ngModel]="settings().timeMode"
-                        nzButtonStyle="solid" nzSize="small">
-          <label nz-radio-button nzValue="standard">{{ timeModeLabels.standard }}</label>
-          <label nz-radio-button nzValue="extra">{{ timeModeLabels.extra }}</label>
-          <label nz-radio-button nzValue="unlimited">{{ timeModeLabels.unlimited }}</label>
-        </nz-radio-group>
+        <nz-segmented (ngModelChange)="setTimeMode($event)" [ngModel]="settings().timeMode" [attr.aria-label]="'play.map.timePerQuestion' | msg"
+                      nzSize="small">
+          <label nz-segmented-item nzValue="standard">{{ timeModeLabels.standard }}</label>
+          <label nz-segmented-item nzValue="extra">{{ timeModeLabels.extra }}</label>
+          <label nz-segmented-item nzValue="unlimited">{{ timeModeLabels.unlimited }}</label>
+        </nz-segmented>
       }
     </div>
     <div class="setting">
@@ -88,7 +88,7 @@
     @if (allowReset()) {
       <button (nzOnConfirm)="resetProgress()" class="reset-button" nz-button nz-popconfirm
               [nzCancelText]="'common.cancel' | msg" nzDanger
-              nzOkDanger [nzOkText]="'play.map.resetOk' | msg" nzPopconfirmPlacement="top" [nzPopconfirmTitle]="'play.map.resetConfirm' | msg"
+              [nzOkButtonProps]="{ nzDanger: true }" [nzOkText]="'play.map.resetOk' | msg" nzPopconfirmPlacement="top" [nzPopconfirmTitle]="'play.map.resetConfirm' | msg"
               type="button">
         <nz-icon nzTheme="outline" nzType="reload"/>
         {{ 'play.map.reset' | msg }}
