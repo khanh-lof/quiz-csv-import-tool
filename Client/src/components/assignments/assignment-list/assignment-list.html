@@ -29,8 +29,8 @@
     </button>
   </div>
   <nz-table #listTable [nzData]="filtered()" [nzLoading]="loading()" [nzNoResult]="emptyTemplate" [nzPageSize]="pageSize"
-            [nzScroll]="{ x: '720px' }" [nzShowPagination]="filtered().length > pageSize"
-            class="list-table" nzSize="small">
+            [nzScroll]="{ x: '720px' }"
+            class="list-table" nzHideOnSinglePage nzSize="small">
     <thead>
     <tr>
       <th>{{ 'assignments.list.columnTitle' | msg }}</th>

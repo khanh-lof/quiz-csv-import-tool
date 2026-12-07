@@ -56,8 +56,8 @@
   </div>
 
   <nz-table #jobsTable [nzData]="filtered()" [nzLoading]="!loaded()" [nzNoResult]="(isFiltering() ? 'common.noResults' : 'ai.history.empty') | msg" [nzPageSize]="pageSize"
-            [nzScroll]="{ x: '1020px' }" [nzShowPagination]="filtered().length > pageSize" class="jobs-table"
-            nzSize="small">
+            [nzScroll]="{ x: '1020px' }" class="jobs-table"
+            nzHideOnSinglePage nzSize="small">
     <thead>
     <tr>
       <th>{{ 'ai.jobs.columnTitle' | msg }}</th>
