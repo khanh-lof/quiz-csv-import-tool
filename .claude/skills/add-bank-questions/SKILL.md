@@ -1,6 +1,6 @@
 ---
 name: add-bank-questions
-description: Write new questions for QuizTool's question bank (MongoDB collection QuestionBank) for a course, level and lessons, the way the creative AI job fills the bank, and store them. Use whenever the user asks to add, generate, seed, top up or fill questions in the question bank or "the bank", or to prepare questions for HSK, YCT or vocab10 lessons ahead of quizzes, even if they don't say "bank".
+description: Write new questions for QuizTool's question bank (MongoDB collection QuestionBank) for a course, level and lessons, the way the creative AI job fills the bank, and store them. Use whenever the user asks to add, generate, seed, top up or fill questions in the question bank or "the bank", to check which words lack questions, or to prepare questions for HSK, YCT, vocab10 or Global Success lessons ahead of quizzes, even if they don't say "bank".
 ---
 
 # Add questions to the question bank
@@ -11,22 +11,28 @@ as the model would and to the same rules. Background: "The question bank" in `AG
 
 All commands run from `Server/` (it reads `Server/.env`), with `go run ./cmd/bank-questions`.
 
+## The rule for a word
+
+**Every testable word of a lesson must have at least 5 text-only questions and 3 image (visual) questions** in the
+bank. So a request to add questions for a course, a level or a lesson means: check what each word already has, then
+write what is missing, no more. The tool does the counting (`status`) and the planning (`prompt --fill`); the
+numbers are `TextPerWord` and `VisualPerWord` in `Server/internal/bank/topup.go`.
+
+- Only active questions count, and one that tests two words counts for both.
+- The count is per lesson: a question written in a request that reaches a later lesson does not count for an earlier
+  one. That is why filling goes **one lesson at a time**.
+
+Only when the user names a number of questions ("add 20 questions") use `--count` instead (see step 3).
+
 ## 1. Settle the inputs
 
 Take what the user gave; ask (AskUserQuestion, one round) only for what is missing:
 
-- **Course** → `--course`: `hsk3` (HSK 3.0, levels 1–3), `hsk2` (HSK 2.0, levels 1–3), `yct` (level 6 only),
-  `vocab10` (English "Ôn tập từ vựng lớp 10", no level). Books and lesson counts: `textbookRegistry` in
-  `Server/internal/csvgen/textbooks.go`.
-- **Level** → `--level` (none for vocab10).
-- **Lessons** → `--lessons`, comma-separated (`3` or `3,4`). Several lessons give one request whose sentences may
-  use every word up to the highest lesson; a question is then only served to quizzes reaching that lesson. For
-  questions on single lessons, run one lesson at a time.
-- **Number of questions** → `--count`, at most 80 per request; for more, loop steps 3–5.
-- **Image questions** → `--visual N`, how many of them are visual (answered by looking at a picture). Only
-  Wayground shows them; GimKit, Blooket and the Game skip them. If the user didn't say, ask with the other missing
-  inputs, suggesting about a quarter of `--count` for lessons of concrete, picturable words (things, food, places,
-  actions) and 0 for lessons of mostly function words.
+- **Course** → `--course`, **level** → `--level`: `hsk3` (HSK 3.0, levels 1–4), `hsk2` (HSK 2.0, levels 1–3), `yct`
+  (levels 1 and 6), `gs` (Tiếng Anh Global Success, the grade is the level: 10), `vocab10` (English "Ôn tập từ vựng
+  lớp 10", no level). Books and lesson counts: `textbookRegistry` in `Server/internal/csvgen/textbooks.go`.
+- **Lessons** → `--lessons`. When the user names none, it is every lesson of the book: don't ask.
+- Don't ask how many questions or images: the rule decides.
 - **Database**: default is the local dev bank, `MONGODB_URI` of `Server/.env` (Podman container `quiz-mongo`).
   For another database (e.g. the production Atlas cluster), the user gives the connection string. Pass it as
   `--mongo-uri`, never write it into a file, and don't repeat it in chat (the tool prints it without the password).
@@ -48,18 +54,31 @@ M=$(podman machine inspect --format '{{.Name}}'); IP=$(wsl -d "$M" -- ip -4 -o a
 
 and pass `--mongo-uri "mongodb://$IP:27017"` to every command.
 
-## 3. Get the request
+## 3. Check what is missing, then get the request
 
 ```bash
-go run ./cmd/bank-questions prompt --course hsk3 --level 1 --lessons 3 --count 20 --visual 5 --out <scratchpad>/bank-prompt.md
+go run ./cmd/bank-questions status --course hsk3 --level 1                # one line per lesson of the book
+go run ./cmd/bank-questions status --course hsk3 --level 1 --lessons 3    # each word: text and visual, easy/medium/hard, missing
 ```
 
-It prints how many questions the bank holds on each word (easy/medium/hard) and plans `--count` questions for the
-least covered words: 40% easy, 40% medium, 20% hard; every fourth easy one a true/false statement (the Game's stage
-1), the hard ones mc or word_order; `--visual` of the easy and medium mc ones become visual questions (REQUEST lines
-ending "a visual question with an image"). (`status --course … --level … --lessons …`, the same flags without
-`--count`/`--visual`/`--out`, prints only the coverage.) If the user named particular words, formats or levels, plan with the tool anyway and adjust the
-REQUEST lines you answer, keeping the W ids of the WORD LIST.
+Tell the user in a line what is missing. An empty word needs 8 questions, so a lesson of 20 words can need 160 and a
+whole book thousands. Go on without asking, but work lesson by lesson from the first incomplete one and store each
+request before the next, so nothing is lost if the work stops. For each lesson, repeat steps 3–5 until it is complete:
+
+```bash
+go run ./cmd/bank-questions prompt --course hsk3 --level 1 --lessons 3 --fill --out <scratchpad>/bank-prompt.md
+```
+
+`--fill` plans exactly what the lesson's words lack, word by word, at most 80 questions a request (it says when more
+are left): a word's 5 text questions are 2 easy, 2 medium and 1 hard, its 3 visual ones 2 easy and 1 medium, less what
+it has. Every fourth easy text question is a true/false statement (the Game's stage 1), and the hard ones are mc or
+word_order. REQUEST lines ending "a visual question with an image" are the visual ones. When nothing is missing it
+says so and writes no file.
+
+For a number of questions the user named, use `--count N` (at most 80 per request) and, for images, `--visual M` in
+place of `--fill`: it spreads them over the least covered words, 40% easy, 40% medium, 20% hard. If the user named
+particular words, formats or levels, plan with the tool anyway and answer only the REQUEST lines that fit, adjusted
+as needed, keeping the W ids of the WORD LIST.
 
 Read the whole file with the Read tool (about 500 lines, 40 KB; `cat` gets cut off). Much of the SYSTEM PROMPT is
 the shared quiz guidance written for CSV quizzes (CSV templates, IMAGE USAGE, rebuilding a lesson without material):
@@ -74,6 +93,12 @@ Write `<scratchpad>/bank-answer.json` exactly as the system prompt's OUTPUT FORM
 ids from the WORD LIST. Work as the model is told to: build from the lesson material and known vocabulary only,
 real Vietnamese, natural Chinese/English, plausible distractors ordered most plausible first, and variety across
 the questions.
+
+The questions of one word come one after another, so make each test it differently: another skill, sentence or
+situation. **Never repeat a format, stem and answer together**, not even with another picture: the bank takes that as
+the same question and drops it, leaving the word short. This bites the visual questions most: "这是什么？" → 饺子 can
+exist once, so the word's other two need other stems ("他们在吃什么？", "桌子上有什么？"). `status` counts what
+the bank holds but does not show it; the dry run names every repeat.
 
 What the checks (`bank.Validate`) reject, so get it right the first time:
 
@@ -96,12 +121,11 @@ characters (or about 6 words) and no bare 1–4 as an option; GimKit and Blooket
 
 For each REQUEST line that asks for one:
 
-1. **Choose the word.** The planner picks words by coverage, not by whether they can be pictured, so it often asks
-   for a visual question on a word like 今天, 号 or 的. Then move the visual question to a picturable word of the
-   WORD LIST, using that word's W id in `targets` and keeping the line's position. Prefer, in order: a word with no
-   question yet and no other REQUEST line, a concrete noun (thing, food, place) before a verb. Write nothing for the
-   unpicturable word on that line: a later `prompt` run gives it a text question. The insert accepts any word of the
-   list.
+1. **Keep the word of the line.** Each word needs its own 3 visual questions, so don't move one to another word. A
+   concrete word (thing, food, place, person, action) is shown directly, by three different pictures. For an abstract
+   or function word, show a scene that decides the answer, with the word itself as the answer or in it: for 没有, a
+   photo of an empty bowl with "碗里有米饭吗？" → 没有. A picture that leaves the answer open does not work: an apple
+   with "这是谁的苹果？" cannot tell whose it is. Use only words the learner knows.
 2. **Search Pexels.** Use WebSearch with `allowed_domains: ["pexels.com"]` and a plain English query ("dumplings on
    a plate photo"). Don't write `site:` in the query, since it returns look-alike stock sites. Pick a result whose
    title names the subject plainly. Never invent or guess a URL.
@@ -117,9 +141,10 @@ For each REQUEST line that asks for one:
    its pinyin, answer 饺子), as IMAGE USAGE describes. A Chinese stem needs its pinyin here too. Every distractor
    must be clearly wrong for that picture: another thing of the same kind (lesson words first, then words of the
    known vocabulary). Never use a word that also fits the picture, such as 菜 (dish) under a photo of dumplings.
-7. When no word left can be pictured, or no working image turns up, write a text-only question on the requested
-   word instead, with a skill of that level (easy: meaning or form; medium: fill_blank, collocation, discrimination
-   or grammar) and `imageUrl` `""`. Say which in your report.
+7. When no picture can decide a question on the word after an honest try (a few scenes and searches), leave that line
+   out: don't write a text question in its place, which would not count, nor a visual one the picture doesn't answer.
+   The word then stays short of the rule; keep a list of these words for the report, and skip their visual lines when
+   a later `--fill` plans them again. With `--count`, a text-only question on the word may take the line's place.
 
 ## 5. Check, then store
 
@@ -128,18 +153,23 @@ go run ./cmd/bank-questions insert --course hsk3 --level 1 --lessons 3 --file <s
 ```
 
 It lists every rejected question and why (a visual one whose image does not load names the link and the answer it
-got), and how many are already in the bank (same format, stem and answer).
-Fix or replace the rejected ones and dry-run again until nothing is rejected. Then run it without `--dry-run`.
+got), and every one that repeats another, in the file or in the bank (same format, stem and answer).
+Fix or replace the rejected and repeated ones and dry-run again until there are none left. Then run it without `--dry-run`.
 For any database other than the local dev one, show the user the dry-run counts and get their go-ahead before
-the real insert: the bank is shared by every teacher's quizzes.
+the real insert: the bank is shared by every teacher's quizzes. One go-ahead for the whole fill is enough if the user
+gives it for that.
+
+Then run `status` for the lesson. While it is missing questions you can write, go back to step 3; else take the next
+lesson. If the lesson is only missing questions left out in step 4, it is done as far as it can be.
 
 The insert stores only new questions, so running it twice is safe. The questions are used by quizzes only where the
 server runs with `QUESTION_BANK=on`.
 
 ## 6. Report
 
-Run `status` again and tell the user: questions stored (by level and format), rejected or duplicate ones, and the
-words still without a question (another `prompt` run goes to those first, as they are now the least covered).
+Run `status` again (without `--lessons` for a whole book) and tell the user: questions stored (text and visual, by
+lesson), which lessons are complete, and what still falls short of the rule: words without 3 visual questions because
+no picture fits, and lessons not reached. Never call a lesson or course complete while `status` shows it missing some.
 Leave Podman as you found it (`podman stop quiz-mongo`, `podman machine stop` if you
 started them). Delete nothing from the bank unless the user asks; there is no command for it, and a stored question
 may already be in a quiz.

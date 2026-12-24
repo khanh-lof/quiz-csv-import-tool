@@ -43,18 +43,7 @@ func TopUpSpecs(vocabulary csvgen.Vocabulary, pool []store.Question, n, visual i
 			c[level-1]++
 			held[word] = c
 
-			spec := csvgen.QuestionSpec{Word: word, Format: FormatMC, Skills: skillsFor[level], Difficulty: level, Options: 4}
-			switch level {
-			case Easy:
-				if easy%trueFalseEvery == trueFalseEvery-1 {
-					spec = csvgen.QuestionSpec{Word: word, Format: FormatTrueFalse, Difficulty: level}
-				}
-				easy++
-			case Hard:
-				// A hard question may also be a sentence to put in order.
-				spec.Format = ""
-			}
-			specs = append(specs, spec)
+			specs = append(specs, textSpec(word, level, &easy))
 		}
 	}
 	makeVisual(specs, visual)
@@ -80,6 +69,99 @@ func makeVisual(specs []csvgen.QuestionSpec, n int) {
 		specs[i].Skills, specs[i].Visual = []string{SkillVisual}, true
 		n--
 	}
+}
+
+// What every word of a lesson should have in the bank: this many text-only questions and this many visual ones
+// (with an image). FillSpecs plans what is missing.
+const (
+	TextPerWord   = 5
+	VisualPerWord = 3
+)
+
+// The levels a word's questions are planned at, in the shares of a quiz. No hard visual question is written.
+var (
+	textLevels   = Counts{2, 2, 1}
+	visualLevels = Counts{2, 1, 0}
+)
+
+// Held is how many text-only and visual questions test a word, per level.
+type Held struct{ Text, Visual Counts }
+
+// MissingText is how many text-only questions the word lacks to have TextPerWord.
+func (h Held) MissingText() int { return max(0, TextPerWord-h.Text.Total()) }
+
+// MissingVisual is how many visual questions the word lacks to have VisualPerWord.
+func (h Held) MissingVisual() int { return max(0, VisualPerWord-h.Visual.Total()) }
+
+// Holdings counts, for every word of the vocabulary, the active questions of pool that test it, the visual ones
+// apart from the text-only ones.
+func Holdings(vocabulary csvgen.Vocabulary, pool []store.Question) map[string]Held {
+	var text, visual []store.Question
+	for _, q := range pool {
+		if q.Skill == SkillVisual {
+			visual = append(visual, q)
+		} else {
+			text = append(text, q)
+		}
+	}
+	texts, visuals := Coverage(vocabulary, text), Coverage(vocabulary, visual)
+	held := make(map[string]Held, len(vocabulary.Words))
+	for _, w := range vocabulary.Words {
+		held[w.Key()] = Held{Text: texts[w.Key()], Visual: visuals[w.Key()]}
+	}
+	return held
+}
+
+// FillSpecs plans the questions every word of the vocabulary lacks to have TextPerWord text-only and VisualPerWord
+// visual ones, word by word in the book's order, so that a request cut off at MaxTopUp completes the words it
+// reaches. missing is how many are lacking in all, planned or not. A word's questions go to the levels it is
+// furthest behind at, and as in TopUpSpecs one easy text question in trueFalseEvery is a true/false statement.
+func FillSpecs(vocabulary csvgen.Vocabulary, pool []store.Question) (specs []csvgen.QuestionSpec, missing int) {
+	held := Holdings(vocabulary, pool)
+	easy := 0
+	for _, w := range vocabulary.Words {
+		h := held[w.Key()]
+		for range h.MissingText() {
+			level := furthestBehind(h.Text, textLevels)
+			h.Text[level-1]++
+			specs = append(specs, textSpec(w.Key(), level, &easy))
+		}
+		for range h.MissingVisual() {
+			level := furthestBehind(h.Visual, visualLevels)
+			h.Visual[level-1]++
+			specs = append(specs, csvgen.QuestionSpec{
+				Word: w.Key(), Format: FormatMC, Skills: []string{SkillVisual}, Difficulty: level, Options: 4, Visual: true,
+			})
+		}
+	}
+	return specs[:min(len(specs), MaxTopUp)], len(specs)
+}
+
+// furthestBehind is the level at which have lacks the most questions to reach want, the easiest on a tie.
+func furthestBehind(have, want Counts) int {
+	best := Easy
+	for level := Medium; level <= Hard; level++ {
+		if want[level-1]-have[level-1] > want[best-1]-have[best-1] {
+			best = level
+		}
+	}
+	return best
+}
+
+// textSpec is a text-only question on word at a level; easy counts the easy ones planned so far.
+func textSpec(word string, level int, easy *int) csvgen.QuestionSpec {
+	spec := csvgen.QuestionSpec{Word: word, Format: FormatMC, Skills: skillsFor[level], Difficulty: level, Options: 4}
+	switch level {
+	case Easy:
+		if *easy%trueFalseEvery == trueFalseEvery-1 {
+			spec = csvgen.QuestionSpec{Word: word, Format: FormatTrueFalse, Difficulty: level}
+		}
+		*easy++
+	case Hard:
+		// A hard question may also be a sentence to put in order.
+		spec.Format = ""
+	}
+	return spec
 }
 
 // Counts are how many questions test a word at each level, easy first.

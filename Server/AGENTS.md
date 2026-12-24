@@ -25,8 +25,11 @@ Module `quiz-csv-import-tool/server`, laid out as:
   (`resumeInterrupted`, see [../AGENTS.md](../AGENTS.md#the-two-ai-generation-modes)).
 - `cmd/import-users` — one-off tool importing users exported from the old Cosmos DB container.
 - `cmd/bank-questions` — fills the question bank without the server's model, for the `add-bank-questions` skill
-  (`.claude/skills/`): `status` (questions per word), `prompt` (plans `--count` questions with `bank.TopUpSpecs`,
-  `--visual` of them with an image, and writes the model's exact request, `csvgen.NewBankPrompt`) and `insert`
+  (`.claude/skills/`), whose rule is that every word has 5 text-only and 3 visual questions (`bank.TextPerWord`,
+  `bank.VisualPerWord`): `status` (questions per word and what is missing, lesson by lesson; the whole book without
+  `--lessons`), `prompt` (plans what one lesson's words lack, `--fill`, `bank.FillSpecs`, or `--count` questions with
+  `bank.TopUpSpecs`, `--visual` of them with an image, and writes the model's exact request, `csvgen.NewBankPrompt`)
+  and `insert`
   (reads the answer with `csvgen.ParseBankAnswer`, checks it with `bank.Validate` and fetches every image link,
   stores it with `Insert`; `--dry-run`).
 - `internal/config` — env-var configuration (`FromEnv`) and a small `.env` loader for local dev.
