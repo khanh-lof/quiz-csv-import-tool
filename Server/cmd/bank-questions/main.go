@@ -8,8 +8,8 @@
 //	go run ./cmd/bank-questions prompt --course hsk3 --level 1 --lessons 3,4 --count 20 --out prompt.md
 //	go run ./cmd/bank-questions insert --course hsk3 --level 1 --lessons 3,4 --file answer.json [--dry-run]
 //
-// Every word should have bank.TextPerWord text-only and bank.VisualPerWord visual questions. status shows, lesson by
-// lesson, how many active ones the bank holds on each word and how many are missing; without --lessons, one line for
+// Every word should have bank.TextPerWord text-only and bank.VisualPerWord visual questions, except that a word no
+// picture can show (internal/bank/nopicture) needs no visual one. status shows, lesson by lesson, how many active ones the bank holds on each word and how many are missing; without --lessons, one line for
 // each lesson of the book. prompt --fill plans what the words of one lesson are missing (bank.FillSpecs); prompt
 // --count plans that many new questions for the least covered words instead (bank.TopUpSpecs, --visual of them with
 // an image, for Wayground). Both write the exact request the model would get (the bank system prompt, the lesson
@@ -56,7 +56,7 @@ const usage = `usage:
 
   --course   hsk3 (HSK 3.0), hsk2 (HSK 2.0), yct, vocab10 (Ôn tập từ vựng lớp 10, no level) or gs (Tiếng Anh Global Success, level = grade)
   --lessons  the lesson numbers, e.g. 3 or 3,4 (comma-separated); status without it covers the whole book
-  --fill     plan what every word of one lesson lacks to have its 5 text-only and 3 visual questions
+  --fill     plan what every word of one lesson lacks to have its 5 text-only and 3 visual questions (none visual for an unpicturable word)
   database   --mongo-uri, --database, --collection; default from .env / MONGODB_*`
 
 func main() {

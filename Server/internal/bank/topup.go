@@ -72,7 +72,8 @@ func makeVisual(specs []csvgen.QuestionSpec, n int) {
 }
 
 // What every word of a lesson should have in the bank: this many text-only questions and this many visual ones
-// (with an image). FillSpecs plans what is missing.
+// (with an image), except that a word no picture can show (noPicture) needs no visual one. FillSpecs plans what is
+// missing.
 const (
 	TextPerWord   = 5
 	VisualPerWord = 3
@@ -85,13 +86,22 @@ var (
 )
 
 // Held is how many text-only and visual questions test a word, per level.
-type Held struct{ Text, Visual Counts }
+type Held struct {
+	Text, Visual Counts
+	// NoPicture says no picture can show the word.
+	NoPicture bool
+}
 
 // MissingText is how many text-only questions the word lacks to have TextPerWord.
 func (h Held) MissingText() int { return max(0, TextPerWord-h.Text.Total()) }
 
-// MissingVisual is how many visual questions the word lacks to have VisualPerWord.
-func (h Held) MissingVisual() int { return max(0, VisualPerWord-h.Visual.Total()) }
+// MissingVisual is how many visual questions the word lacks to have VisualPerWord, none for an unpicturable one.
+func (h Held) MissingVisual() int {
+	if h.NoPicture {
+		return 0
+	}
+	return max(0, VisualPerWord-h.Visual.Total())
+}
 
 // Holdings counts, for every word of the vocabulary, the active questions of pool that test it, the visual ones
 // apart from the text-only ones.
@@ -105,15 +115,16 @@ func Holdings(vocabulary csvgen.Vocabulary, pool []store.Question) map[string]He
 		}
 	}
 	texts, visuals := Coverage(vocabulary, text), Coverage(vocabulary, visual)
+	unpicturable := noPicture(vocabulary.Book)
 	held := make(map[string]Held, len(vocabulary.Words))
 	for _, w := range vocabulary.Words {
-		held[w.Key()] = Held{Text: texts[w.Key()], Visual: visuals[w.Key()]}
+		held[w.Key()] = Held{Text: texts[w.Key()], Visual: visuals[w.Key()], NoPicture: unpicturable[w.Key()]}
 	}
 	return held
 }
 
 // FillSpecs plans the questions every word of the vocabulary lacks to have TextPerWord text-only and VisualPerWord
-// visual ones, word by word in the book's order, so that a request cut off at MaxTopUp completes the words it
+// visual ones (none for an unpicturable word), word by word in the book's order, so that a request cut off at MaxTopUp completes the words it
 // reaches. missing is how many are lacking in all, planned or not. A word's questions go to the levels it is
 // furthest behind at, and as in TopUpSpecs one easy text question in trueFalseEvery is a true/false statement.
 func FillSpecs(vocabulary csvgen.Vocabulary, pool []store.Question) (specs []csvgen.QuestionSpec, missing int) {

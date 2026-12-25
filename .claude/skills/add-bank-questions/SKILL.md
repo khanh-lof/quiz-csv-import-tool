@@ -14,7 +14,8 @@ All commands run from `Server/` (it reads `Server/.env`), with `go run ./cmd/ban
 ## The rule for a word
 
 **Every testable word of a lesson must have at least 5 text-only questions and 3 image (visual) questions** in the
-bank. So a request to add questions for a course, a level or a lesson means: check what each word already has, then
+bank. A word no picture can show (a function word, an abstract idea, an idiom) needs only the 5 text ones: those are
+listed in `Server/internal/bank/nopicture/<book>.txt`, and `status` and `--fill` count them so. So a request to add questions for a course, a level or a lesson means: check what each word already has, then
 write what is missing, no more. The tool does the counting (`status`) and the planning (`prompt --fill`); the
 numbers are `TextPerWord` and `VisualPerWord` in `Server/internal/bank/topup.go`.
 
@@ -143,8 +144,10 @@ For each REQUEST line that asks for one:
    known vocabulary). Never use a word that also fits the picture, such as 菜 (dish) under a photo of dumplings.
 7. When no picture can decide a question on the word after an honest try (a few scenes and searches), leave that line
    out: don't write a text question in its place, which would not count, nor a visual one the picture doesn't answer.
-   The word then stays short of the rule; keep a list of these words for the report, and skip their visual lines when
-   a later `--fill` plans them again. With `--count`, a text-only question on the word may take the line's place.
+   If no picture could ever show the word, add its line (`word|pinyin|pos`, as in the lesson's New words table) to
+   `Server/internal/bank/nopicture/<book>.txt`. A word a photo could show but none was found for does not go there:
+   it stays short of the rule; keep a list of these words for the report, and skip their visual lines when a later
+   `--fill` plans them again. With `--count`, a text-only question on the word may take the line's place.
 
 ## 5. Check, then store
 
@@ -169,7 +172,7 @@ server runs with `QUESTION_BANK=on`.
 
 Run `status` again (without `--lessons` for a whole book) and tell the user: questions stored (text and visual, by
 lesson), which lessons are complete, and what still falls short of the rule: words without 3 visual questions because
-no picture fits, and lessons not reached. Never call a lesson or course complete while `status` shows it missing some.
+no picture was found, words added to the unpicturable list, and lessons not reached. Never call a lesson or course complete while `status` shows it missing some.
 Leave Podman as you found it (`podman stop quiz-mongo`, `podman machine stop` if you
 started them). Delete nothing from the bank unless the user asks; there is no command for it, and a stored question
 may already be in a quiz.
