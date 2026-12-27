@@ -165,6 +165,8 @@ type planner struct {
 	// sources is how many candidates test each word: a word few questions test is covered first, while they
 	// still have a place.
 	sources map[string]int
+	// held are the words the bank has a question on, whether this quiz can use it or not.
+	held map[string]bool
 	// picturable are the words a visual candidate tests, and visualCount how many visual questions test each word
 	// at each level, candidates and visual gaps together.
 	picturable  map[string]bool
@@ -176,16 +178,17 @@ type planner struct {
 
 // PlanQuiz picks the questions of a quiz from the pool, the bank's questions for the book (see store.QuestionBank's
 // Pool), and lists what is left to write. It first chooses the words to test, all of them unless the quiz has fewer
-// places than words; then it picks, while it can, the question that tests the most of them no pick tests yet; then
-// every one still untested becomes a gap, as long as a text place is left; then it fills what is left of each part
-// of the quiz, preferring the words tested the least, and every place still empty becomes a gap. Among equals it
+// places than words; then it picks, while it can, the question that tests the most of them no pick tests yet, and in
+// the Game moves picks between stages for the words left without a place; then every word the bank has no question on
+// becomes a gap, as long as a text place is left; then it fills what is left of each part of the quiz, preferring the
+// words tested the least, and only a place no stored question fits becomes a gap. Among equals it
 // prefers a skill the quiz has less of and a question picked by fewer quizzes before, with a little randomness from
 // seed, so that the same request does not always get the same quiz. The quiz never has more questions than its size.
 func PlanQuiz(req Request, pool []store.Question, seed uint64) Plan {
 	p := &planner{
 		req: req, pool: pool, rng: rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15)),
 		inV: map[string]bool{}, covered: map[string]int{}, planned: map[string]int{}, used: map[int]bool{},
-		skillCount: map[string]int{}, sources: map[string]int{}, picturable: map[string]bool{}, visualCount: map[string][3]int{},
+		skillCount: map[string]int{}, sources: map[string]int{}, held: map[string]bool{}, picturable: map[string]bool{}, visualCount: map[string][3]int{},
 	}
 	for _, w := range req.Vocabulary.Words {
 		p.inV[w.Key()] = true
@@ -195,8 +198,13 @@ func PlanQuiz(req Request, pool []store.Question, seed uint64) Plan {
 		q := &pool[i]
 		// The store's Pool already keeps to the book, the language and the lessons; the plan does not rely on it.
 		if q.Book != req.Vocabulary.Book || q.Language != int(req.Language) || q.MaxLesson > req.Vocabulary.MaxLesson() ||
-			q.Status != store.QuestionActive || !accepts(req.Platform, q) ||
-			!slices.ContainsFunc(q.Targets, func(t string) bool { return p.inV[t] }) {
+			q.Status != store.QuestionActive || !slices.ContainsFunc(q.Targets, func(t string) bool { return p.inV[t] }) {
+			continue
+		}
+		for _, t := range q.Targets {
+			p.held[t] = true
+		}
+		if !accepts(req.Platform, q) {
 			continue
 		}
 		placeable := false
@@ -226,9 +234,12 @@ func PlanQuiz(req Request, pool []store.Question, seed uint64) Plan {
 	p.choose()
 
 	p.cover()
+	p.rearrange()
 	var gaps []csvgen.QuestionSpec
 	for _, key := range p.wantedOrder {
-		if p.covered[key] > 0 {
+		// A word the bank has questions on, but none this quiz has a place for, waits for fill: a stored question on another word comes
+		// before asking the model, and a place nothing stored fits goes to an untested word first.
+		if p.covered[key] > 0 || p.held[key] {
 			continue
 		}
 		b := p.roomFor()
@@ -417,6 +428,58 @@ func (p *planner) cover() {
 	}
 }
 
+// rearrange finds a place in the Game for the words cover left untested although the bank has questions on them: the
+// stages those questions fit are full, while another stage, which takes other formats, still has room. The other
+// platforms need none of this, since their parts take places from each other (see donor).
+func (p *planner) rearrange() {
+	if p.req.Platform != csvgen.GestureQuiz {
+		return
+	}
+	for _, key := range p.wantedOrder {
+		if p.covered[key] == 0 && p.sources[key] > 0 {
+			p.place(key, map[*bucket]bool{})
+		}
+	}
+}
+
+// place picks a question on the untested word key, the least served first: in a stage with room, else instead of a
+// pick whose words other picks test too, or whose one word can be placed again in the same way. A stage is searched
+// once (seen), which is enough since all its picks are tried. It changes nothing when it returns false.
+func (p *planner) place(key string, seen map[*bucket]bool) bool {
+	var questions []int
+	for _, i := range p.candidates {
+		if !p.used[i] && slices.Contains(p.pool[i].Targets, key) {
+			questions = append(questions, i)
+		}
+	}
+	slices.SortStableFunc(questions, func(a, b int) int { return cmp.Compare(p.pool[a].ServedCount, p.pool[b].ServedCount) })
+	for _, i := range questions {
+		if b := p.placeFor(&p.pool[i], false); b != nil {
+			p.pick(i, b)
+			return true
+		}
+	}
+	for _, i := range questions {
+		for _, b := range p.buckets {
+			if seen[b] || !p.takes(b, &p.pool[i]) {
+				continue
+			}
+			seen[b] = true
+			for _, old := range slices.Clone(b.picked) {
+				p.unpick(old, b)
+				p.pick(i, b)
+				lost := p.untested(&p.pool[old])
+				if len(lost) == 0 || (len(lost) == 1 && p.place(lost[0], seen)) {
+					return true
+				}
+				p.unpick(i, b)
+				p.pick(old, b)
+			}
+		}
+	}
+	return false
+}
+
 // donor is the elastic part other than b with the most room, which keeps a place, nil when none has room to give.
 func (p *planner) donor(b *bucket) *bucket {
 	var most *bucket
@@ -447,32 +510,59 @@ func (p *planner) bestCover(overflow bool) (int, *bucket) {
 }
 
 // fill fills what is left of each part, the parts with the fewest candidates first, and returns a gap for every
-// place no question fits, each testing the word the quiz tests the least.
+// place no question fits even when picks move between parts (see resupply), each testing the word the quiz tests the least.
 func (p *planner) fill() []csvgen.QuestionSpec {
 	order := slices.Clone(p.buckets)
 	slices.SortStableFunc(order, func(a, b *bucket) int { return a.candidates - b.candidates })
 	var gaps []csvgen.QuestionSpec
 	for _, b := range order {
 		for b.room() > 0 {
-			best, bestScore := -1, math.Inf(-1)
-			for _, i := range p.candidates {
-				if p.used[i] || !p.takes(b, &p.pool[i]) {
-					continue
-				}
-				if s := p.score(i, true); s > bestScore {
-					best, bestScore = i, s
-				}
-			}
-			if best < 0 {
+			if !p.resupply(b, map[*bucket]bool{}) {
 				break
 			}
-			p.pick(best, b)
 		}
 		for b.room() > 0 && len(p.req.Vocabulary.Words) > 0 {
 			gaps = append(gaps, p.reserve(b, p.gapWord(b)))
 		}
 	}
 	return gaps
+}
+
+// resupply gives the part one more pick: the best question left that fits it, else a pick of another part that fits
+// it too and that the other part can replace in the same way (two stages of the Game may take the same question). A
+// part is asked once (seen). It changes nothing when it returns false: no choice of questions fills the place.
+func (p *planner) resupply(b *bucket, seen map[*bucket]bool) bool {
+	best, bestScore := -1, math.Inf(-1)
+	for _, i := range p.candidates {
+		if p.used[i] || !p.takes(b, &p.pool[i]) {
+			continue
+		}
+		if s := p.score(i, true); s > bestScore {
+			best, bestScore = i, s
+		}
+	}
+	if best >= 0 {
+		p.pick(best, b)
+		return true
+	}
+	seen[b] = true
+	for _, from := range p.buckets {
+		if seen[from] {
+			continue
+		}
+		// Whether the other part finds a replacement does not depend on which of its picks it gives.
+		at := slices.IndexFunc(from.picked, func(i int) bool { return p.takes(b, &p.pool[i]) })
+		if at < 0 {
+			continue
+		}
+		moved := from.picked[at]
+		if p.resupply(from, seen) {
+			from.picked = slices.Delete(from.picked, at, at+1)
+			b.picked = append(b.picked, moved)
+			return true
+		}
+	}
+	return false
 }
 
 // placeFor is the part of the quiz that should take q: of those with room that can hold it, the one with the
@@ -582,16 +672,34 @@ func (p *planner) pick(i int, b *bucket) {
 	p.picks++
 }
 
-// newWords is how many of q's words no pick tests yet.
-func (p *planner) newWords(q *store.Question) int {
-	n := 0
+// unpick takes back a pick of the part.
+func (p *planner) unpick(i int, b *bucket) {
+	q := &p.pool[i]
+	delete(p.used, i)
+	b.picked = slices.DeleteFunc(b.picked, func(picked int) bool { return picked == i })
 	for _, t := range q.Targets {
-		if p.wanted[t] && p.covered[t] == 0 {
-			n++
+		if p.inV[t] {
+			p.covered[t]--
+			p.planned[t]--
 		}
 	}
-	return n
+	p.skillCount[q.Skill]--
+	p.picks--
 }
+
+// untested are the words of q the quiz sets out to test that no pick tests yet.
+func (p *planner) untested(q *store.Question) []string {
+	var words []string
+	for _, t := range q.Targets {
+		if p.wanted[t] && p.covered[t] == 0 {
+			words = append(words, t)
+		}
+	}
+	return words
+}
+
+// newWords is how many of q's words no pick tests yet.
+func (p *planner) newWords(q *store.Question) int { return len(p.untested(q)) }
 
 // score ranks a candidate: the new words it tests, the fewer other questions test them the better (while covering),
 // or how little its words are tested already (while filling); its words of the lessons, a skill the quiz has less

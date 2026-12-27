@@ -329,7 +329,8 @@ before.
 - **The bank starts empty** and grows from these jobs. The first quiz of a lesson asks the model for all of it,
   plus one extra question per word.
 - **What every quiz guarantees.** Each new word of the chosen lessons is tested, as far as the quiz has places
-  (see [Quiz size](#quiz-size)), the questions mix easy, medium and hard, and the least used questions come first.
+  (see [Quiz size](#quiz-size); a Game may leave out a word whose stored questions fit none of its stages with room,
+  rather than ask the model), the questions mix easy, medium and hard, and the least used questions come first.
 
 ## Quiz size
 

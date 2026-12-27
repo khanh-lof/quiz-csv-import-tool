@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"quiz-csv-import-tool/server/internal/csvgen"
 	"quiz-csv-import-tool/server/internal/store"
 )
 
@@ -79,5 +80,56 @@ func TestTopUpSpecsVisual(t *testing.T) {
 	}
 	if n != 7 {
 		t.Errorf("%d visual specs, want the 7 easy and medium mc ones", n)
+	}
+}
+
+func TestFillSpecsCompletesEveryWord(t *testing.T) {
+	v := testVocabulary(3, 1)
+	// Word 0 has two easy text questions and a visual one, word 1 all it needs, word 2 a retired question only.
+	pool := []store.Question{mc("a", v, 0, Easy, SkillMeaning), mc("b", v, 0, Easy, SkillForm), mc("c", v, 0, Easy, SkillVisual)}
+	for i := range TextPerWord {
+		pool = append(pool, mc(fmt.Sprint("t", i), v, 1, Easy, SkillMeaning))
+	}
+	for i := range VisualPerWord {
+		pool = append(pool, mc(fmt.Sprint("v", i), v, 1, Medium, SkillVisual))
+	}
+	retired := mc("r", v, 2, Easy, SkillMeaning)
+	retired.Status = store.QuestionRetired
+	pool = append(pool, retired)
+
+	specs := wordSpecs(v, pool)
+	if want := 3 + 2 + TextPerWord + VisualPerWord; len(specs) != want {
+		t.Fatalf("%d specs, want %d", len(specs), want)
+	}
+	held := Holdings(v, pool)
+	for _, s := range specs {
+		h := held[s.Word]
+		if s.Visual {
+			if s.Format != FormatMC || s.Difficulty == Hard || s.Skills[0] != SkillVisual {
+				t.Errorf("visual spec %+v", s)
+			}
+			h.Visual[s.Difficulty-1]++
+		} else {
+			h.Text[s.Difficulty-1]++
+		}
+		held[s.Word] = h
+	}
+	for _, i := range []int{0, 2} {
+		if h := held[v.Words[i].Key()]; h != (Held{Text: Counts{2, 2, 1}, Visual: Counts{2, 1, 0}}) {
+			t.Errorf("word %d would have %+v", i, h)
+		}
+	}
+	if h := held[v.Words[1].Key()]; h.Text.Total() != TextPerWord || h.Visual.Total() != VisualPerWord {
+		t.Errorf("the complete word got more: %+v", h)
+	}
+}
+
+func TestFillSpecsCutsAtMaxTopUp(t *testing.T) {
+	specs, missing := FillSpecs(csvgen.Chinese, testVocabulary(20, 1), nil)
+	if len(specs) != MaxTopUp || missing < 20*(TextPerWord+VisualPerWord) {
+		t.Errorf("%d specs, %d missing", len(specs), missing)
+	}
+	if specs, missing := FillSpecs(csvgen.Chinese, csvgen.Vocabulary{}, nil); len(specs) != 0 || missing != 0 {
+		t.Errorf("no words: %d specs, %d missing", len(specs), missing)
 	}
 }
