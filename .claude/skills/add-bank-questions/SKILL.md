@@ -1,6 +1,6 @@
 ---
 name: add-bank-questions
-description: Write new questions for QuizTool's question bank (MongoDB collection QuestionBank) for a course, level and lessons, the way the creative AI job fills the bank, and store them. Use whenever the user asks to add, generate, seed, top up or fill questions in the question bank or "the bank", to check which words lack questions, or to prepare questions for HSK, YCT, vocab10 or Global Success lessons ahead of quizzes, even if they don't say "bank".
+description: Write new questions for QuizTool's question bank (MongoDB collection QuestionBank) for a course, level and lessons, the way the creative AI job fills the bank, and store them. Use whenever the user asks to add, generate, seed, top up or fill questions in the question bank or "the bank", to check which words lack questions, to make quizzes or Ghép bộ thủ exercises need no AI call, to fill the Ghép bộ thủ (Radicals) notes, or to prepare questions for HSK, YCT, vocab10 or Global Success lessons ahead of quizzes, even if they don't say "bank".
 ---
 
 # Add questions to the question bank
@@ -11,7 +11,26 @@ as the model would and to the same rules. Background: "The question bank" in `AG
 
 All commands run from `Server/` (it reads `Server/.env`), with `go run ./cmd/bank-questions`.
 
-## The rule for a word
+## The rule: no request may need the AI
+
+Fill the bank until **no quiz or exercise a teacher can ask of the lesson needs the model**: any platform, any number
+of questions, any choice of Game stages, alone or together with other lessons. (Only the "Hỏi chữ Hán" / "Hỏi từ tiếng
+Anh" mode and requests with photos always ask it; nothing stored can change that.) Three parts, all counted by the
+tool, never by you:
+
+1. **Each word** has its questions (below).
+2. **Each lesson** has enough for the largest quiz of every platform: the Game with all 6 stages at 10 questions each,
+   GimKit and Blooket at 50 questions, Wayground at 50 with its share of images. What is usually short is sentences to
+   order (`word_order`, the Game's stage 6) and true/false statements (stage 1), and in a lesson of few words, a bit of
+   everything. The tool plans those quizzes with the server's own planner (`LessonSpecs` in
+   `Server/internal/bank/lesson_rule.go`), so there are no numbers to remember.
+3. **Each Chinese book** has the notes its Ghép bộ thủ exercises need: meanings of characters, names of components.
+   They are not questions and are filled apart, see step 6.
+
+A lesson is complete only when `status` shows nothing missing for the words **and** "nothing more" for the largest
+quizzes; a Chinese book only when `notes` shows 0 missing too.
+
+### Each word
 
 **Every testable word of a lesson must have at least 5 text-only questions and 3 image (visual) questions** in the
 bank. A word no picture can show (a function word, an abstract idea, an idiom) needs only the 5 text ones: those are
@@ -62,6 +81,9 @@ go run ./cmd/bank-questions status --course hsk3 --level 1                # one 
 go run ./cmd/bank-questions status --course hsk3 --level 1 --lessons 3    # each word: text and visual, easy/medium/hard, missing
 ```
 
+Each lesson's line ends with what the largest quizzes still take, e.g. "for the largest quizzes 13 more (10 hard
+word_order, 3 easy true_false)": a lesson whose words are all complete can still be missing these.
+
 Tell the user in a line what is missing. An empty word needs 8 questions, so a lesson of 20 words can need 160 and a
 whole book thousands. Go on without asking, but work lesson by lesson from the first incomplete one and store each
 request before the next, so nothing is lost if the work stops. For each lesson, repeat steps 3–5 until it is complete:
@@ -70,10 +92,11 @@ request before the next, so nothing is lost if the work stops. For each lesson, 
 go run ./cmd/bank-questions prompt --course hsk3 --level 1 --lessons 3 --fill --out <scratchpad>/bank-prompt.md
 ```
 
-`--fill` plans exactly what the lesson's words lack, word by word, at most 80 questions a request (it says when more
+`--fill` plans exactly what the lesson lacks, first its words, word by word, then the largest quizzes, at most 80 questions a request (it says when more
 are left): a word's 5 text questions are 2 easy, 2 medium and 1 hard, its 3 visual ones 2 easy and 1 medium, less what
 it has. Every fourth easy text question is a true/false statement (the Game's stage 1), and the hard ones are mc or
-word_order. REQUEST lines ending "a visual question with an image" are the visual ones. When nothing is missing it
+word_order. The lines for the largest quizzes name the exact format, level and skills a stage takes: keep to all three,
+or the question does not fill the place it was asked for. REQUEST lines ending "a visual question with an image" are the visual ones. When nothing is missing it
 says so and writes no file.
 
 For a number of questions the user named, use `--count N` (at most 80 per request) and, for images, `--visual M` in
@@ -95,6 +118,9 @@ ids from the WORD LIST. Work as the model is told to: build from the lesson mate
 real Vietnamese, natural Chinese/English, plausible distractors ordered most plausible first, and variety across
 the questions.
 
+A word can be asked for many times in a lesson of few words (up to ten sentences to order, or ten pictures, on one
+word): give each its own sentence, situation or scene.
+
 The questions of one word come one after another, so make each test it differently: another skill, sentence or
 situation. **Never repeat a format, stem and answer together**, not even with another picture: the bank takes that as
 the same question and drops it, leaving the word short. This bites the visual questions most: "这是什么？" → 饺子 can
@@ -115,8 +141,9 @@ What the checks (`bank.Validate`) reject, so get it right the first time:
 - A `visual` question whose `imageUrl` is not https, is on Wikimedia or Wikipedia (the platforms cannot load
   those), or does not load as an image (the tool fetches every link). Write `visual` only where the REQUEST asks.
 
-Not rejected but matters for where a question can be played: the Game needs options of at most 8 Chinese
-characters (or about 6 words) and no bare 1–4 as an option; GimKit and Blooket skip `typed` questions.
+Not rejected, but the question then does not count for the largest quizzes, and `status` keeps asking for it: the Game
+needs options of at most 8 Chinese characters and about 6 other words, and no bare 1–4 as an option, so keep mc options
+that short; GimKit and Blooket skip `typed` questions, and a word_order one without distractors.
 
 ### Visual questions
 
@@ -168,11 +195,31 @@ lesson. If the lesson is only missing questions left out in step 4, it is done a
 The insert stores only new questions, so running it twice is safe. The questions are used by quizzes only where the
 server runs with `QUESTION_BANK=on`.
 
-## 6. Report
+## 6. Fill the Ghép bộ thủ notes (Chinese books)
 
-Run `status` again (without `--lessons` for a whole book) and tell the user: questions stored (text and visual, by
-lesson), which lessons are complete, and what still falls short of the rule: words without 3 visual questions because
-no picture was found, words added to the unpicturable list, and lessons not reached. Never call a lesson or course complete while `status` shows it missing some.
+The notes are per book, not per lesson, and shared by all books. Do this once for each Chinese book worked on, after its
+questions, and repeat until none is missing:
+
+```bash
+go run ./cmd/bank-questions notes --course hsk3 --level 3 --out <scratchpad>/notes-prompt.md    # counts, and asks for up to 120
+go run ./cmd/bank-questions insert-notes --course hsk3 --level 3 --file <scratchpad>/notes-answer.json --writer "claude-code (<your model id>)" --dry-run
+```
+
+Read the request and write `notes-answer.json` as its OUTPUT section says: one JSON object with `words`, `chars` and
+`components`, every item of the input answered under its exact key. The first note stored for a character stays and is
+shown in every exercise of every book, so choose the senses learners meet first, use the real Hán-Việt name of a
+component, and never invent an etymology. A component needs `name`, `pinyin` (`—` when it has none) and `meaning`.
+Then store it without `--dry-run`, with the same go-ahead as in step 5 for a database that is not the local one.
+`--notes-collection` defaults to `RadicalDetails`.
+
+If `notes` lists words whose pinyin does not cut into syllables, no note helps: the lesson document needs correcting, so
+report them.
+
+## 7. Report
+
+Run `status` again (without `--lessons` for a whole book), and `notes` for a Chinese book, and tell the user: questions stored (text and visual, by
+lesson), notes stored, which lessons are complete and so need no AI for any request, and what still falls short of the rule: words without 3 visual questions because
+no picture was found, what the largest quizzes still take, notes still missing, words added to the unpicturable list, and lessons not reached. Never call a lesson or course complete while `status` shows it missing some.
 Leave Podman as you found it (`podman stop quiz-mongo`, `podman machine stop` if you
 started them). Delete nothing from the bank unless the user asks; there is no command for it, and a stored question
 may already be in a quiz.

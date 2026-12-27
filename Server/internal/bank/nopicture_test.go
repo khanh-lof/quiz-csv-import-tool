@@ -65,7 +65,7 @@ func TestUnpicturableWordNeedsNoVisualQuestion(t *testing.T) {
 		v.Words[0].Word, v.Words[0].Pinyin, v.Words[0].POS = parts[0], parts[1], parts[2]
 		break
 	}
-	if _, missing := FillSpecs(v, nil); missing != 2*TextPerWord+VisualPerWord {
+	if missing := len(wordSpecs(v, nil)); missing != 2*TextPerWord+VisualPerWord {
 		t.Errorf("missing %d, want %d", missing, 2*TextPerWord+VisualPerWord)
 	}
 }

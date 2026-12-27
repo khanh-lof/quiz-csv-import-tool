@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"quiz-csv-import-tool/server/internal/csvgen"
 	"quiz-csv-import-tool/server/internal/store"
 )
 
@@ -96,9 +97,9 @@ func TestFillSpecsCompletesEveryWord(t *testing.T) {
 	retired.Status = store.QuestionRetired
 	pool = append(pool, retired)
 
-	specs, missing := FillSpecs(v, pool)
-	if want := 3 + 2 + TextPerWord + VisualPerWord; missing != want || len(specs) != want {
-		t.Fatalf("%d specs, %d missing, want %d", len(specs), missing, want)
+	specs := wordSpecs(v, pool)
+	if want := 3 + 2 + TextPerWord + VisualPerWord; len(specs) != want {
+		t.Fatalf("%d specs, want %d", len(specs), want)
 	}
 	held := Holdings(v, pool)
 	for _, s := range specs {
@@ -124,11 +125,11 @@ func TestFillSpecsCompletesEveryWord(t *testing.T) {
 }
 
 func TestFillSpecsCutsAtMaxTopUp(t *testing.T) {
-	specs, missing := FillSpecs(testVocabulary(20, 1), nil)
-	if len(specs) != MaxTopUp || missing != 20*(TextPerWord+VisualPerWord) {
+	specs, missing := FillSpecs(csvgen.Chinese, testVocabulary(20, 1), nil)
+	if len(specs) != MaxTopUp || missing < 20*(TextPerWord+VisualPerWord) {
 		t.Errorf("%d specs, %d missing", len(specs), missing)
 	}
-	if specs, missing := FillSpecs(testVocabulary(0, 1), nil); len(specs) != 0 || missing != 0 {
+	if specs, missing := FillSpecs(csvgen.Chinese, csvgen.Vocabulary{}, nil); len(specs) != 0 || missing != 0 {
 		t.Errorf("no words: %d specs, %d missing", len(specs), missing)
 	}
 }

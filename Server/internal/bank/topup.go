@@ -72,8 +72,8 @@ func makeVisual(specs []csvgen.QuestionSpec, n int) {
 }
 
 // What every word of a lesson should have in the bank: this many text-only questions and this many visual ones
-// (with an image), except that a word no picture can show (noPicture) needs no visual one. FillSpecs plans what is
-// missing.
+// (with an image), except that a word no picture can show (noPicture) needs no visual one. A lesson as a whole needs
+// more than its words do (see LessonSpecs). FillSpecs plans what is missing of both.
 const (
 	TextPerWord   = 5
 	VisualPerWord = 3
@@ -123,11 +123,30 @@ func Holdings(vocabulary csvgen.Vocabulary, pool []store.Question) map[string]He
 	return held
 }
 
-// FillSpecs plans the questions every word of the vocabulary lacks to have TextPerWord text-only and VisualPerWord
-// visual ones (none for an unpicturable word), word by word in the book's order, so that a request cut off at MaxTopUp completes the words it
-// reaches. missing is how many are lacking in all, planned or not. A word's questions go to the levels it is
-// furthest behind at, and as in TopUpSpecs one easy text question in trueFalseEvery is a true/false statement.
-func FillSpecs(vocabulary csvgen.Vocabulary, pool []store.Question) (specs []csvgen.QuestionSpec, missing int) {
+// FillSpecs plans the questions the vocabulary lacks (see Lacking), the words' first, at most MaxTopUp of them.
+// missing is how many are lacking in all, planned or not.
+func FillSpecs(language csvgen.Language, vocabulary csvgen.Vocabulary, pool []store.Question) (specs []csvgen.QuestionSpec, missing int) {
+	word, lesson := Lacking(language, vocabulary, pool)
+	specs = slices.Concat(word, lesson)
+	return specs[:min(len(specs), MaxTopUp)], len(specs)
+}
+
+// Lacking is what the vocabulary's words lack each (wordSpecs), and what the lesson lacks beyond that once those
+// questions are written (LessonSpecs). With neither, no quiz of the lesson needs the model.
+func Lacking(language csvgen.Language, vocabulary csvgen.Vocabulary, pool []store.Question) (word, lesson []csvgen.QuestionSpec) {
+	word = wordSpecs(vocabulary, pool)
+	pool = slices.Clone(pool)
+	for _, spec := range word {
+		pool = append(pool, standIn(spec, language, vocabulary, len(pool)))
+	}
+	return word, LessonSpecs(language, vocabulary, pool)
+}
+
+// wordSpecs plans the questions every word of the vocabulary lacks to have TextPerWord text-only and VisualPerWord
+// visual ones (none for an unpicturable word), word by word in the book's order, so that a request cut off at MaxTopUp
+// completes the words it reaches. A word's questions go to the levels it is furthest behind at, and as in TopUpSpecs
+// one easy text question in trueFalseEvery is a true/false statement.
+func wordSpecs(vocabulary csvgen.Vocabulary, pool []store.Question) (specs []csvgen.QuestionSpec) {
 	held := Holdings(vocabulary, pool)
 	easy := 0
 	for _, w := range vocabulary.Words {
@@ -145,7 +164,7 @@ func FillSpecs(vocabulary csvgen.Vocabulary, pool []store.Question) (specs []csv
 			})
 		}
 	}
-	return specs[:min(len(specs), MaxTopUp)], len(specs)
+	return specs
 }
 
 // furthestBehind is the level at which have lacks the most questions to reach want, the easiest on a tie.

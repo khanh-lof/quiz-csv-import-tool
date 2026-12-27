@@ -73,7 +73,13 @@ func (c *Client) saveDetails(ctx context.Context, answer detailsAnswer, needs ra
 	if c.RadicalDetails == nil {
 		return
 	}
-	now := time.Now()
+	if err := c.RadicalDetails.Save(ctx, noteDetails(answer, needs, model, time.Now())); err != nil {
+		c.logger.Warn("storing the Radicals notes failed", "error", err)
+	}
+}
+
+// noteDetails is the notes of the answer that answer one of needs, as they are stored.
+func noteDetails(answer detailsAnswer, needs radicals.Needs, model string, now time.Time) []store.RadicalDetail {
 	detail := func(kind, key string) store.RadicalDetail {
 		return store.RadicalDetail{ID: store.RadicalDetailID(kind, key), Kind: kind, Key: key, Model: model,
 			Status: store.RadicalActive, CreatedAt: now}
@@ -100,9 +106,7 @@ func (c *Client) saveDetails(ctx context.Context, answer detailsAnswer, needs ra
 			details = append(details, d)
 		}
 	}
-	if err := c.RadicalDetails.Save(ctx, details); err != nil {
-		c.logger.Warn("storing the Radicals notes failed", "error", err)
-	}
+	return details
 }
 
 func needCount(n radicals.Needs) int { return len(n.Words) + len(n.Chars) + len(n.Components) }

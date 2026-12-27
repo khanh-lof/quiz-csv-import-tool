@@ -241,6 +241,76 @@ func TestPlanGame(t *testing.T) {
 	}
 }
 
+func TestPlanGameUsesTheBankBeforeAskingTheModel(t *testing.T) {
+	// Words 0 to 3 have a true/false and a word-order question, words 4 to 7 only a true/false one: whatever cover
+	// picks first, the quiz can test all eight words, with stage 6 for the first four.
+	v := testVocabulary(8, 1)
+	var pool []store.Question
+	for i := range v.Words {
+		pool = append(pool, trueFalse(fmt.Sprintf("tf%d", i), v, i))
+		if i < 4 {
+			pool = append(pool, wordOrder(fmt.Sprintf("wo%d", i), v, i))
+		}
+	}
+	for seed := range uint64(20) {
+		plan := PlanQuiz(gameRequest(v, []int{1, 6}, 4), pool, seed)
+		if !plan.Complete() || len(covered(plan.Picks)) != 8 {
+			t.Errorf("seed %d: gaps %+v, %d of 8 words tested", seed, plan.Gaps, len(covered(plan.Picks)))
+		}
+		if ids := plan.IDs(); len(slices.Compact(slices.Sorted(slices.Values(ids)))) != 8 {
+			t.Errorf("seed %d: a question picked twice: %v", seed, ids)
+		}
+	}
+
+	// Six words have only a true/false question and there are four places for them: two words are left out rather
+	// than written by the model, since stored questions on the others fill stage 6.
+	pool = slices.DeleteFunc(pool, func(q store.Question) bool { return q.ID == "wo0" || q.ID == "wo1" })
+	for _, id := range []string{"x", "y"} {
+		pool = append(pool, wordOrder("wo2"+id, v, 2), wordOrder("wo3"+id, v, 3))
+	}
+	for seed := range uint64(20) {
+		plan := PlanQuiz(gameRequest(v, []int{1, 6}, 4), pool, seed)
+		if !plan.Complete() || plan.Size != 8 || len(covered(plan.Picks)) != 6 {
+			t.Errorf("seed %d: gaps %+v, size %d, %d words tested, want 6", seed, plan.Gaps, plan.Size, len(covered(plan.Picks)))
+		}
+	}
+
+	// Stage 6 alone: only words 2 and 3 have a sentence to order, but enough of them for its four places.
+	if plan := PlanQuiz(gameRequest(v, []int{6}, 4), pool, 1); !plan.Complete() || plan.Size != 4 {
+		t.Errorf("stage 6 alone: size %d, gaps %+v", plan.Size, plan.Gaps)
+	}
+
+	// A word the bank has no question on is still asked of the model.
+	pool = slices.DeleteFunc(pool, func(q store.Question) bool { return q.ID == "tf7" })
+	plan := PlanQuiz(gameRequest(v, []int{1, 6}, 4), pool, 1)
+	if len(plan.Gaps) != 1 || plan.Gaps[0].Word != v.Words[7].Key() {
+		t.Errorf("gaps %+v, want one on %s", plan.Gaps, v.Words[7].Key())
+	}
+}
+
+func TestPlanGameSharesQuestionsBetweenStages(t *testing.T) {
+	// A medium discrimination question fits stages 3 and 5, a hard one only stage 5 and an easy meaning only stage 3
+	// (of the two): with just enough of all, neither stage may take what the other needs.
+	v := testVocabulary(4, 1)
+	var pool []store.Question
+	for i := range v.Words {
+		pool = append(pool, mc(fmt.Sprintf("d%d", i), v, i, Medium, SkillDiscrimination))
+	}
+	pool = append(pool, mc("e0", v, 0, Easy, SkillMeaning), mc("e1", v, 1, Easy, SkillMeaning),
+		mc("h0", v, 2, Hard, SkillDialogue), mc("h1", v, 3, Hard, SkillDialogue))
+	for seed := range uint64(30) {
+		plan := PlanQuiz(gameRequest(v, []int{3, 5}, 4), pool, seed)
+		if ids := slices.Compact(slices.Sorted(slices.Values(plan.IDs()))); !plan.Complete() || len(ids) != 8 {
+			t.Errorf("seed %d: %d questions, gaps %+v", seed, len(ids), plan.Gaps)
+		}
+		for _, p := range plan.Picks {
+			if !fitsStage(&p.Question, p.Stage) {
+				t.Errorf("seed %d: %s does not fit stage %d", seed, p.Question.ID, p.Stage)
+			}
+		}
+	}
+}
+
 func TestPlanGameStageFit(t *testing.T) {
 	v := testVocabulary(1, 1)
 	long := mc("long", v, 0, Easy, SkillMeaning)

@@ -7,10 +7,14 @@
 //	go run ./cmd/bank-questions prompt --course hsk3 --level 1 --lessons 3 --fill --out prompt.md
 //	go run ./cmd/bank-questions prompt --course hsk3 --level 1 --lessons 3,4 --count 20 --out prompt.md
 //	go run ./cmd/bank-questions insert --course hsk3 --level 1 --lessons 3,4 --file answer.json [--dry-run]
+//	go run ./cmd/bank-questions notes --course hsk3 --level 1 [--out prompt.md]
+//	go run ./cmd/bank-questions insert-notes --course hsk3 --level 1 --file answer.json [--dry-run]
 //
-// Every word should have bank.TextPerWord text-only and bank.VisualPerWord visual questions, except that a word no
-// picture can show (internal/bank/nopicture) needs no visual one. status shows, lesson by lesson, how many active ones the bank holds on each word and how many are missing; without --lessons, one line for
-// each lesson of the book. prompt --fill plans what the words of one lesson are missing (bank.FillSpecs); prompt
+// The bank should hold enough for no request of a lesson to need the model. Every word should have bank.TextPerWord
+// text-only and bank.VisualPerWord visual questions, except that a word no picture can show (internal/bank/nopicture)
+// needs no visual one, and the lesson what the largest quiz of every platform takes (bank.LessonSpecs). status shows,
+// lesson by lesson, how many active ones the bank holds on each word and how many are missing; without --lessons, one
+// line for each lesson of the book. prompt --fill plans what one lesson is missing (bank.FillSpecs); prompt
 // --count plans that many new questions for the least covered words instead (bank.TopUpSpecs, --visual of them with
 // an image, for Wayground). Both write the exact request the model would get (the bank system prompt, the lesson
 // material, the numbered WORD LIST and the REQUEST) to --out. insert reads an answer
@@ -19,8 +23,13 @@
 // checks and reports without writing. Both also load the image link of every visual question and reject the ones
 // that do not answer with an image.
 //
+// notes and insert-notes do the same for the notes of the Radicals exercises ("Ghép bộ thủ") of a Chinese book, which
+// are not questions but meanings of words and characters and names of components (store.RadicalDetails), for the whole
+// book at once: notes counts the missing ones and writes the request for them to --out, maxNotes at a time.
+//
 // Run it from Server/: it reads .env like the server. MONGODB_URI, MONGODB_DATABASE and
-// MONGODB_QUESTIONS_COLLECTION name the bank, or --mongo-uri, --database and --collection.
+// MONGODB_QUESTIONS_COLLECTION name the bank, or --mongo-uri, --database and --collection, and
+// MONGODB_RADICAL_DETAILS_COLLECTION the notes, or --notes-collection.
 package main
 
 import (
@@ -53,11 +62,14 @@ const usage = `usage:
   bank-questions prompt --course C [--level N] --lessons L --fill --out FILE
   bank-questions prompt --course C [--level N] --lessons L --count N [--visual N] --out FILE
   bank-questions insert --course C [--level N] --lessons L --file FILE [--dry-run] [--writer NAME]
+  bank-questions notes --course C --level N [--out FILE]
+  bank-questions insert-notes --course C --level N --file FILE [--dry-run] [--writer NAME]
 
   --course   hsk3 (HSK 3.0), hsk2 (HSK 2.0), yct, vocab10 (Ôn tập từ vựng lớp 10, no level) or gs (Tiếng Anh Global Success, level = grade)
   --lessons  the lesson numbers, e.g. 3 or 3,4 (comma-separated); status without it covers the whole book
-  --fill     plan what every word of one lesson lacks to have its 5 text-only and 3 visual questions (none visual for an unpicturable word)
-  database   --mongo-uri, --database, --collection; default from .env / MONGODB_*`
+  --fill     plan what one lesson lacks: 5 text-only and 3 visual questions a word (none visual for an unpicturable word), then what the largest quizzes take
+  notes      the notes the Ghép bộ thủ exercises of the whole book lack (Chinese books)
+  database   --mongo-uri, --database, --collection, --notes-collection; default from .env / MONGODB_*`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -70,13 +82,14 @@ func main() {
 type args struct {
 	course, lessons, level   string
 	mongoURI, database, coll string
+	notesColl                string
 	count, visual            int
 	out, file, writer        string
 	dryRun, fill             bool
 }
 
 func run(argv []string) error {
-	if len(argv) == 0 || !slices.Contains([]string{"status", "prompt", "insert"}, argv[0]) {
+	if len(argv) == 0 || !slices.Contains([]string{"status", "prompt", "insert", "notes", "insert-notes"}, argv[0]) {
 		return errors.New(usage)
 	}
 	if err := config.LoadDotEnv(".env"); err != nil {
@@ -93,6 +106,7 @@ func run(argv []string) error {
 	fs.StringVar(&a.mongoURI, "mongo-uri", cfg.MongoURI, "MongoDB connection string")
 	fs.StringVar(&a.database, "database", cfg.MongoDatabase, "database")
 	fs.StringVar(&a.coll, "collection", cfg.MongoQuestionsCollection, "question bank collection")
+	fs.StringVar(&a.notesColl, "notes-collection", cfg.MongoRadicalDetailsCollection, "collection of the Radicals notes")
 	fs.IntVar(&a.count, "count", 0, "prompt: how many questions to plan")
 	fs.BoolVar(&a.fill, "fill", false, "prompt: plan what every word of the lesson is missing")
 	fs.IntVar(&a.visual, "visual", 0, "prompt: how many of them are visual questions with an image (Wayground only)")
@@ -107,7 +121,11 @@ func run(argv []string) error {
 		return fmt.Errorf("unexpected argument %q\n%s", fs.Arg(0), usage)
 	}
 
-	wholeBook := argv[0] == "status" && a.lessons == ""
+	notes := argv[0] == "notes" || argv[0] == "insert-notes"
+	if notes && a.lessons != "" {
+		return errors.New("the notes are for the whole book: leave --lessons out")
+	}
+	wholeBook := notes || argv[0] == "status" && a.lessons == ""
 	if wholeBook {
 		a.lessons = "1"
 	}
@@ -131,9 +149,9 @@ func run(argv []string) error {
 		if a.fill && len(opts.LessonNumbers) != 1 {
 			return errors.New("--fill takes one lesson at a time")
 		}
-	case "insert":
+	case "insert", "insert-notes":
 		if a.file == "" {
-			return errors.New("insert needs --file")
+			return fmt.Errorf("%s needs --file", argv[0])
 		}
 	}
 
@@ -149,6 +167,10 @@ func run(argv []string) error {
 	defer func() { _ = client.Disconnect(context.Background()) }()
 	if err := client.Ping(ctx, nil); err != nil {
 		return fmt.Errorf("cannot reach MongoDB at %s: %w", redact(a.mongoURI), err)
+	}
+	if notes {
+		fmt.Printf("Notes: %s, %s.%s\n", redact(a.mongoURI), a.database, a.notesColl)
+		return radicalNotes(ctx, a, opts, client.Database(a.database).Collection(a.notesColl), argv[0] == "insert-notes")
 	}
 	collection := client.Database(a.database).Collection(a.coll)
 	questions := store.NewMongoQuestionBank(collection)
@@ -231,7 +253,7 @@ func status(ctx context.Context, a args, opts csvgen.Options, questions *store.M
 			fmt.Printf("\nBook: %s, lesson %s\n", vocabulary.Book, a.lessons)
 			printWords(vocabulary, pool)
 		}
-		total += printMissing(vocabulary, pool)
+		total += printMissing(one.Language, vocabulary, pool)
 	}
 	fmt.Printf("%d questions missing in all.\n", total)
 	return nil
@@ -251,9 +273,9 @@ func printWords(vocabulary csvgen.Vocabulary, pool []store.Question) {
 	}
 }
 
-// printMissing prints one line on what the words lack to have their text-only and visual questions, and returns how
-// many questions that is.
-func printMissing(vocabulary csvgen.Vocabulary, pool []store.Question) int {
+// printMissing prints one line on what the words lack to have their text-only and visual questions and what the lesson
+// lacks beyond that for its largest quizzes, and returns how many questions that is.
+func printMissing(language csvgen.Language, vocabulary csvgen.Vocabulary, pool []store.Question) int {
 	held := bank.Holdings(vocabulary, pool)
 	text, visual, complete := 0, 0, 0
 	for _, w := range vocabulary.Words {
@@ -264,9 +286,37 @@ func printMissing(vocabulary csvgen.Vocabulary, pool []store.Question) int {
 			complete++
 		}
 	}
-	fmt.Printf("Lesson %s: %d of %d words complete (%d text, %d visual each); missing %d text, %d visual.\n",
-		joinInts(vocabulary.Lessons), complete, len(vocabulary.Words), bank.TextPerWord, bank.VisualPerWord, text, visual)
-	return text + visual
+	word, lesson := bank.Lacking(language, vocabulary, pool)
+	fmt.Printf("Lesson %s: %d of %d words complete (%d text, %d visual each); missing %d text, %d visual; for the largest quizzes %s.\n",
+		joinInts(vocabulary.Lessons), complete, len(vocabulary.Words), bank.TextPerWord, bank.VisualPerWord, text, visual, describeSpecs(lesson))
+	return len(word) + len(lesson)
+}
+
+// describeSpecs counts specs by kind, e.g. "8 more (6 hard word_order, 2 easy visual)".
+func describeSpecs(specs []csvgen.QuestionSpec) string {
+	if len(specs) == 0 {
+		return "nothing more"
+	}
+	var kinds []string
+	counts := map[string]int{}
+	for _, s := range specs {
+		format := s.Format
+		switch {
+		case s.Visual:
+			format = "visual"
+		case format == "":
+			format = "mc or word_order"
+		}
+		kind := [...]string{bank.Easy: "easy", bank.Medium: "medium", bank.Hard: "hard"}[s.Difficulty] + " " + format
+		if counts[kind] == 0 {
+			kinds = append(kinds, kind)
+		}
+		counts[kind]++
+	}
+	for i, kind := range kinds {
+		kinds[i] = fmt.Sprintf("%d %s", counts[kind], kind)
+	}
+	return fmt.Sprintf("%d more (%s)", len(specs), strings.Join(kinds, ", "))
 }
 
 func writePrompt(a args, opts csvgen.Options, vocabulary csvgen.Vocabulary, pool []store.Question) error {
@@ -277,9 +327,9 @@ func writePrompt(a args, opts csvgen.Options, vocabulary csvgen.Vocabulary, pool
 	var specs []csvgen.QuestionSpec
 	if a.fill {
 		missing := 0
-		specs, missing = bank.FillSpecs(vocabulary, pool)
+		specs, missing = bank.FillSpecs(opts.Language, vocabulary, pool)
 		if missing == 0 {
-			fmt.Println("\nNothing is missing: every word has its questions. No request written.")
+			fmt.Println("\nNothing is missing: no quiz of the lesson needs the model. No request written.")
 			return nil
 		}
 		if missing > len(specs) {

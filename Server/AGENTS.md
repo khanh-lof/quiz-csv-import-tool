@@ -28,12 +28,15 @@ Module `quiz-csv-import-tool/server`, laid out as:
   (`.claude/skills/`), whose rule is that every word has 5 text-only and 3 visual questions (`bank.TextPerWord`,
   `bank.VisualPerWord`), except that a word no picture can show needs no visual one: those words are listed a book a
   file in `internal/bank/nopicture/<book>.txt` (`csvgen.LessonWord.Key` lines, embedded; a test fails on a key that
-  names no word of its book, as after a corrected lesson document): `status` (questions per word and what is missing, lesson by lesson; the whole book without
-  `--lessons`), `prompt` (plans what one lesson's words lack, `--fill`, `bank.FillSpecs`, or `--count` questions with
+  names no word of its book, as after a corrected lesson document), and that every lesson has what the largest quiz of
+  each platform takes (`bank.LessonSpecs`: the gaps `PlanQuiz` finds in them), so that no request needs the model: `status` (questions per word and what is missing, lesson by lesson; the whole book without
+  `--lessons`), `prompt` (plans what one lesson's words lack, `--fill`, `bank.FillSpecs`, the lesson's included, or `--count` questions with
   `bank.TopUpSpecs`, `--visual` of them with an image, and writes the model's exact request, `csvgen.NewBankPrompt`)
   and `insert`
   (reads the answer with `csvgen.ParseBankAnswer`, checks it with `bank.Validate` and fetches every image link,
-  stores it with `Insert`; `--dry-run`).
+  stores it with `Insert`; `--dry-run`). `notes` and `insert-notes` do the same for the notes the Radicals exercises of a
+  whole book ask the model for (`csvgen.BookRadicalNotes`: every lesson, every pair and every run of 3 to 5), stored in
+  `RadicalDetails`.
 - `internal/config` — env-var configuration (`FromEnv`) and a small `.env` loader for local dev.
 - `internal/api` — routing (`Server.Handler`) and all handlers.
 - `internal/auth` — JWT issue/parse, PBKDF2 password hashing, and `Service` (login/refresh/logout).
@@ -517,8 +520,12 @@ GimKit, Blooket, Wayground or the Game whose course has an embedded textbook and
   fitting question on first, each lesson in proportion to its words and in another order per quiz (`spread`). It
   covers them (the rarest first; a level may take a place from another for that, but the quiz never grows), then
   fills the places, preferring the least tested words, other skills and less-served questions, with a little
-  randomness per quiz. What it cannot fill is a list of gaps (`csvgen.QuestionSpec`: one word, a format, a level,
-  skills).
+  randomness per quiz. In the Game, whose stages cannot take places from each other, a word left without one gets it by
+  moving picks between stages (`rearrange`), and a word that still has none, or whose questions fit no
+  stage of the quiz, is left out; a place is filled by a pick of another stage when that one can be replaced
+  (`resupply`). Only a word the bank has no question on at all, or a place no choice of stored questions fills, is asked
+  of the model. What it cannot fill is a list of gaps
+  (`csvgen.QuestionSpec`: one word, a format, a level, skills).
 - **The model** (`csvgen.Client.WriteQuestions`, `prompts/bank_system.txt` with the language's `bank.txt` blocks):
   one `/responses` call with the lessons' material, a numbered word list (`W1`…, so targets map back exactly) and
   the gaps, plus one more question for each word the bank had none on, the words the quiz left out first (at most
