@@ -42,7 +42,7 @@ export const app = {
     guideExport: 'Chọn nền tảng rồi tải file.',
     guideRules: 'Cần ít nhất %minRows% câu, không trùng nhau; dòng trống bị bỏ qua.',
     guideMultipleChoice: '<b>Trắc nghiệm</b>: đáp án sai lấy từ đáp án của các câu khác.',
-    guidePublishLead: 'Wayground, Gimkit: có thể dùng',
+    guidePublishLead: 'Wayground, Gimkit, Kahoot: có thể dùng',
     guideDownload: 'tải về',
     guideInstall: 'cách cài',
     noValidRows: 'File không có dòng hợp lệ.',

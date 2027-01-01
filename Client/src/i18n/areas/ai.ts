@@ -71,7 +71,7 @@ export const ai = {
     guideAssign: '<b>Giao bài</b>: gửi link cho học sinh, xem bảng xếp hạng ở <b>Bài đã giao</b>.',
     guideRadicals: '<b>Ghép bộ thủ</b>: <b>Sửa</b> để chỉnh pinyin, nghĩa do AI viết.',
     guideFailed: '<b>Lỗi</b>: <b>Tạo lại</b> ở AI › Lịch sử.',
-    guideExtensionTitle: 'Tiện ích Wayground, Gimkit',
+    guideExtensionTitle: 'Tiện ích Wayground, Gimkit, Kahoot',
     guideExtensionLead: '(tự nhập và publish):'
   },
   jobs: {

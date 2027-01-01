@@ -42,7 +42,7 @@ func TestPackHoldsTheExtension(t *testing.T) {
 			scripts = append(scripts, fmt.Sprint(file))
 		}
 	}
-	for _, name := range []string{"gimkit.js", "wayground.js", "common.js"} {
+	for _, name := range []string{"gimkit.js", "kahoot.js", "wayground.js", "common.js"} {
 		found := false
 		for _, script := range scripts {
 			found = found || script == name
@@ -115,7 +115,7 @@ func TestPackAddsTheAppOrigin(t *testing.T) {
 	if got := fmt.Sprint(bridgeMatches(manifest)); got != "[https://quiztool.example.com/* http://localhost:4200/*]" {
 		t.Errorf("matches with APP_ORIGIN: %s", got)
 	}
-	if manifest["name"] != "QuizTool → Wayground & Gimkit" || manifest["manifest_version"] != float64(3) {
+	if manifest["name"] != "QuizTool → Wayground, Gimkit & Kahoot" || manifest["manifest_version"] != float64(3) {
 		t.Errorf("the rest of the manifest changed: %v", manifest)
 	}
 }

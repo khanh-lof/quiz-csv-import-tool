@@ -200,15 +200,15 @@ generated CSV (not the same code path as the import parser). `FileExportService.
 picks the output format per platform (Kahoot is an `.xlsx` from `buildKahootXlsx`, which keeps every text a text, and
 its `ExportedFile.tooLong` counts the questions Kahoot will refuse, for a warning): GimKit/Blooket/Game download as `.csv` directly; Wayground is
 converted to `.xlsx` via the `xlsx` package first (`FileExportService.buildXlsx`). Both export methods
-return an `ExportedFile` (`fileName`, plus the `xlsx` bytes for Wayground and the `csv` bytes for Gimkit) and take a
+return an `ExportedFile` (`fileName`, plus the `xlsx` bytes for Wayground and Kahoot and the `csv` bytes for Gimkit) and take a
 `download` flag.
 `buildFileName` makes `<label>-<platform>.csv` with spaces turned into dashes in the platform's name too
 (`platformName` of Game is "Game", so `HSK3-Bai5-Game.csv`).
-For Wayground and Gimkit the table page and the AI jobs table (on each finished job) both show a download button
-and a publish button, the publish one disabled without `../Extension`. When the
+For Wayground, Gimkit and Kahoot the table page and the AI jobs table (on each finished job) both show a download button
+and a publish button, the publish one disabled without `../Extension` (or, for Kahoot, with one older than 0.3: `blockedReason`). When the
 extension is used, the file is not downloaded and `PublishExtensionService.sendImport` hands the bytes to it. The
-extension imports and publishes the quiz in the user's Wayground or Gimkit tab, and the service later shows the
-share link it sends back (see [../AGENTS.md](../AGENTS.md#the-browser-extension-wayground-and-gimkit)).
+extension imports and publishes the quiz in the user's tab of the platform, and the service later shows the
+share link it sends back (see [../AGENTS.md](../AGENTS.md#the-browser-extension-wayground-gimkit-and-kahoot)).
 
 ### Ghép bộ thủ (`ExportType.Radicals`)
 

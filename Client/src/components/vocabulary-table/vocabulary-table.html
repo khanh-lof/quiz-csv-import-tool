@@ -40,8 +40,8 @@
           </button>
           @if (publishPlatform) {
             <!-- A disabled button gets no mouse events, so the tooltip sits on a wrapper. -->
-            <span nz-tooltip [nzTooltipTitle]="extensionInstalled ? '' : ('common.extensionMissing' | msg)">
-              <button (click)="exportFile(true)" [disabled]="!extensionInstalled" nz-button nzType="primary"
+            <span nz-tooltip [nzTooltipTitle]="publishBlockedReason">
+              <button (click)="exportFile(true)" [disabled]="!canPublish" nz-button nzType="primary"
                       type="button">
                 <nz-icon nzType="cloud-upload"/>
                 {{ 'app.table.publishTo' | msg: { platform: publishPlatformName } }}

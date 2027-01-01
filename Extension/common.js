@@ -1,4 +1,4 @@
-// Helpers shared by the content scripts that drive a platform's own pages (wayground.js, gimkit.js).
+// Helpers shared by the content scripts that drive a platform's own pages (wayground.js, gimkit.js, kahoot.js).
 // Content scripts listed in one manifest entry share a scope, so these are plain globals.
 class StepTimeout extends Error {}
 
@@ -41,7 +41,7 @@ function setInputFile(input, file) {
   input.dispatchEvent(new Event('change', {bubbles: true}));
 }
 
-// The job's file, which the QuizTool page sent as base64: an .xlsx for Wayground, a .csv for Gimkit.
+// The job's file, which the QuizTool page sent as base64: an .xlsx for Wayground and Kahoot, a .csv for Gimkit.
 function fileFromJob(job) {
   const binary = atob(job.base64);
   const bytes = new Uint8Array(binary.length);

@@ -8,6 +8,7 @@ export const common = {
   noResults: 'Không có kết quả.',
   noData: 'Không có dữ liệu',
   extensionMissing: 'Chưa cài tiện ích QuizTool',
+  extensionOutdated: 'Cần cập nhật tiện ích QuizTool',
   creatingOnPlatform: 'Đang tạo quiz trên %platform%…',
   kahootTooLong: {
     title: '%count% câu quá dài cho Kahoot',

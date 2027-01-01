@@ -1,7 +1,7 @@
 // Runs on QuizTool's own pages. Tells the SPA the extension is installed, passes its import requests
 // on to the background worker, and hands the results back to the page. The message shapes are
 // hand-kept in step with Client/src/services/publish-extension.service.ts.
-const PLATFORMS = ['wayground', 'gimkit'];
+const PLATFORMS = ['wayground', 'gimkit', 'kahoot'];
 
 document.documentElement.dataset.quiztoolExtension = chrome.runtime.getManifest().version;
 

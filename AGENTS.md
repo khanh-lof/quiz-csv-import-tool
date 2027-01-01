@@ -16,7 +16,7 @@ and independently deployed projects, plus an optional browser extension:
 - `Server/` — Go (`net/http`) API with MongoDB persistence. Runs as a standalone binary / Docker
   image (`Server/Dockerfile`).
 - `Extension/` — Chrome extension (plain JS, loaded unpacked, not deployed) that imports and
-  publishes the quiz in the user's own Wayground or Gimkit tab: one extension, one download, for both. See [Extension/AGENTS.md](Extension/AGENTS.md).
+  publishes the quiz in the user's own Wayground, Gimkit or Kahoot tab: one extension, one download, for all three. See [Extension/AGENTS.md](Extension/AGENTS.md).
 
 Both deploy together as one Vercel project via [Vercel Services](https://vercel.com/docs/services),
 configured in the root `vercel.json`: the `client` service (Angular preset, SPA fallback to
@@ -234,14 +234,14 @@ Consequences to keep in mind when changing anything here:
   job. Meanwhile the Vercel server gives such a job 10 minutes before failing it (`store.ExpiryCutoffs`), and
   when its job list shows one waiting it requests the Render server's health check (at most once a minute) to
   wake it. The client sees the job keep running, its progress starting over.
-- **Kahoot** is imported by hand from an `.xlsx` laid out as Kahoot's official template
+- **Kahoot** is imported from an `.xlsx` laid out as Kahoot's official template
   (`kahoot.com/files/2018/08/KahootQuizTemplate-3.xlsx`, read on 2027-01-01), by place: the header on row 8, the
   questions from row 9, columns A to H being the number, the question, 4 answers, the seconds (5, 10, 20, 30, 60, 90
   or 120) and the correct answer's number. The CSV has those 8 columns; `KahootCsvBuilder` adds the 8 rows above the
   questions. Kahoot refuses a question over 95 characters or an answer over 60 (`csvgen.KahootMaxQuestion` /
   `KahootMaxAnswer`, the client's `models/kahoot.ts`, kept in step by hand): the prompt says so, the question bank
-  leaves longer questions out (`bank.fitsKahoot`), and the client warns after a download how many are too long. It
-  takes no image from a spreadsheet. The extension does not publish to it.
+  leaves longer questions out (`bank.fitsKahoot`), and the client warns, on a download or a
+  publish, how many are too long (Kahoot's import leaves them out). It takes no image from a spreadsheet.
 - Export output format is per-platform: GimKit, Blooket and Game download as `.csv`, Wayground is
   converted to `.xlsx` via `xlsx` before download (`FileExportService.download`).
 
@@ -355,20 +355,21 @@ places than words; the words left out then change from quiz to quiz, and each le
 - **Both ways of building the quiz keep to it.** The question bank plans that many places (see
   [Server/AGENTS.md](Server/AGENTS.md)); a quiz the model writes whole is told "Number of questions: write exactly N rows.".
 
-## The browser extension (Wayground and Gimkit)
+## The browser extension (Wayground, Gimkit and Kahoot)
 
-Neither Wayground nor Gimkit has a public API for creating quizzes, so `Extension/` drives each one's own
+These platforms have no public API QuizTool uses for creating quizzes, so `Extension/` drives each one's own
 import UI in the user's logged-in tab (Wayground: spreadsheet import and Publish; Gimkit: New Kit, Import from
-Spreadsheet and All Done), then hands the quiz's share link back. The SPA side is `PublishExtensionService`
-(`PublishPlatform` is `'wayground' | 'gimkit'`, `platformFor(exportType)` maps an export type to one, `null` for
-Blooket, Kahoot and the games):
-- On the vocabulary table, when Wayground or Gimkit is the chosen platform, the page shows two buttons:
+Spreadsheet and All Done; Kahoot: Import spreadsheet, Settings and Save), then hands the quiz's share link back. The SPA side is `PublishExtensionService`
+(`PublishPlatform` is `'wayground' | 'gimkit' | 'kahoot'`, `platformFor(exportType)` maps an export type to one, `null` for
+Blooket and the games):
+- On the vocabulary table, when Wayground, Gimkit or Kahoot is the chosen platform, the page shows two buttons:
   **Tải file** (download the file for a manual import) and **Publish lên <platform>** (hand it to the
-  extension, disabled with a tooltip when it is not installed). The AI jobs table likewise shows both
-  buttons on a finished Wayground or Gimkit job. The extension is unavailable unless
+  extension, disabled with a tooltip when it is not installed, or, for Kahoot, older than 0.3, which ignores the request:
+  `blockedReason`). The AI jobs table likewise shows both
+  buttons on a finished job of these platforms. The extension is unavailable unless
   `<html data-quiztool-extension>` is present.
 - With the extension chosen, `FileExportService` builds the file without downloading it (`ExportedFile.xlsx`
-  for Wayground, `.csv` UTF-8 bytes for Gimkit) and the service `postMessage`s
+  for Wayground and Kahoot, `.csv` UTF-8 bytes for Gimkit) and the service `postMessage`s
   `{source: 'quiztool', type: '<platform>-import', requestId, title, fileName, base64}` to the
   extension's content script.
 - The extension answers, possibly minutes later, with
@@ -383,7 +384,7 @@ the zip (`extension.Pack`) adds the server's `APP_ORIGIN` (the Vercel URL, set i
 script's `matches`, and refuses a value that is not an `http(s)://host` origin. Vercel preview URLs are not
 included. Wayground quizzes are published publicly with fixed settings (`PUBLISH_SETTINGS` in
 `Extension/selectors.js`); Gimkit kits are public by default and filed under `GIMKIT_SETTINGS` in
-`Extension/gimkit-selectors.js`.
+`Extension/gimkit-selectors.js`; kahoots are saved as public, since Kahoot gives a private one no share link.
 
 Logged-in users download the extension from the web app: `GET api/extension` (authenticated like
 `csv/jobs`) answers the zip of `Extension/` (without `AGENTS.md`, under a `QuizTool-Extension/` folder), and

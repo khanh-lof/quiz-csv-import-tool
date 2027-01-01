@@ -5,10 +5,10 @@ This file provides guidance to AI when working with code in this repository.
 ## What this is
 
 An optional Chrome extension (Manifest V3, plain JavaScript, no build step and no dependencies) that
-takes the file QuizTool generates (an `.xlsx` for Wayground, a `.csv` for Gimkit) and, in the user's own
-logged-in Wayground or Gimkit tab, imports it, publishes the quiz and sends the quiz's share link back to
-QuizTool. One extension serves both platforms, so a teacher installs a single download. Neither platform has a
-public API for creating quizzes, so the extension clicks through their own UI the way the user would.
+takes the file QuizTool generates (an `.xlsx` for Wayground and Kahoot, a `.csv` for Gimkit) and, in the user's own
+logged-in Wayground, Gimkit or Kahoot tab, imports it, publishes the quiz and sends the quiz's share link back to
+QuizTool. One extension serves all three, so a teacher installs a single download. Wayground and Gimkit have no
+public API for creating quizzes, and Kahoot is driven the same way, so the extension clicks through their own UI the way the user would.
 
 ## Running it
 
@@ -25,16 +25,16 @@ the app's UI). Keep it in step when the flow, the supported origins or the banne
   installed. It forwards `window.postMessage({source: 'quiztool', type: 'wayground-import', title,
   fileName, base64})` to the background worker, accepting it only from the page itself. The shape is
   hand-kept in step with `Client/src/services/publish-extension.service.ts`. The request type is
-  `wayground-import` or `gimkit-import`; the platform picks the content script that runs.
+  `wayground-import`, `gimkit-import` or `kahoot-import`; the platform picks the content script that runs.
 - `background.js` opens the platform's start page (`START_URLS`: Wayground's `/activity/admin/assessment`,
-  Gimkit's `https://www.gimkit.com/create`) in a new tab and stores the
+  Gimkit's `https://www.gimkit.com/create`, Kahoot's `https://create.kahoot.it/creator`) in a new tab and stores the
   job (with its `platform`) in `chrome.storage.session` under that tab's id (dropped after 10 minutes),
   together with the QuizTool tab it came from. When the job finishes, it sends `{type: 'import-result',
   platform, requestId, title, ok, shareUrl, error}` to that QuizTool tab, where `bridge.js` re-posts it to the
   page as `{source: 'quiztool-extension', type: '<platform>-import-result', ...}`. On success it also closes
   the platform tab and brings the QuizTool tab forward. On failure the platform tab stays open so the
   teacher can finish there.
-- `common.js` holds what both content scripts share: `waitFor`, `setInputValue` (the native value setter, since
+- `common.js` holds what the platforms' content scripts share: `waitFor`, `setInputValue` (the native value setter, since
   Vue and React both ignore a plain `input.value = ...`), `setInputFile`, `fileFromJob` and `showBanner`.
 - `wayground.js` (content script on wayground.com) asks the background for its tab's job. With no job
   (or one for another platform) it does nothing, so ordinary Wayground browsing is untouched. With one, it goes: Start from scratch
@@ -67,3 +67,14 @@ the app's UI). Keep it in step when the flow, the supported origins or the banne
   names are generated, so it uses Ant Design's stable `ant-*` classes, roles and visible text. Re-record them there
   when Gimkit changes its UI. Recorded against a logged-in free-trial account; Gimkit's login page is where a
   logged-out user waits, and it brings them back to `/create`.
+- `kahoot.js` (content script on create.kahoot.it) does the same for Kahoot: Blank canvas → Add → Import → Import
+  spreadsheet → sets the `.xlsx` and uploads it → "Add questions", or "Continue" when Kahoot refuses some questions
+  (too long), which adds the others → deletes the empty question every new kahoot starts with → Settings: title (95
+  characters at most) and Public → Save → waits for "Your kahoot is ready". The share link is
+  `https://create.kahoot.it/details/<id>`, with the id from the creator's path. A private kahoot has no share link
+  (anyone else gets a 403), so the script always picks Public. What is done is kept in `sessionStorage`
+  (`quiztool-kahoot`), as for Gimkit. A logged-out user lands on `/auth/login`; after logging in the script goes back to
+  the creator once if Kahoot did not.
+- `kahoot-selectors.js` is the **only** place Kahoot's DOM is referenced. It uses Kahoot's `data-functional-selector`
+  attributes, never visible text, so it works in every language Kahoot is shown in. The Add dialog's tabs are Radix's,
+  which switch on `mousedown`, not click. Recorded against a free account on 2027-01-01.

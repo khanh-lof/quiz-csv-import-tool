@@ -85,7 +85,6 @@ export class VocabularyTable implements OnInit {
   @ViewChildren('rowSourceInputs') rowSourceInputs!: QueryList<ElementRef>;
   protected listOfData: FormGroup<QuestionDefinitionForm>[];
   protected readonly ExportType = ExportType;
-  protected readonly extensionInstalled: boolean;
   protected readonly minRows = 4;
   protected readonly duplicateErrorKey = 'duplicate';
   protected readonly QuestionType = QuestionType;
@@ -108,7 +107,6 @@ export class VocabularyTable implements OnInit {
     this.listOfData = this.questionForms.controls;
     this.formGroup.valueChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.saveDraft());
-    this.extensionInstalled = publishExtensionService.isInstalled();
   }
 
   // The server serves the extension to logged-in users only.
@@ -136,7 +134,11 @@ export class VocabularyTable implements OnInit {
   }
 
   protected get canPublish(): boolean {
-    return this.publishPlatform !== null && this.extensionInstalled;
+    return this.publishPlatform !== null && !this.publishBlockedReason;
+  }
+
+  protected get publishBlockedReason(): string {
+    return this.publishExtensionService.blockedReason(this.publishPlatform);
   }
 
   // Rows the AI page generated in its formatted mode arrive here to be reviewed before export.
@@ -226,8 +228,8 @@ export class VocabularyTable implements OnInit {
     if (publish && platform && bytes) {
       this.publishExtensionService.sendImport(platform, title, exported.fileName, bytes);
       this.publishExtensionService.notifyStarted(platform);
-      return;
     }
+    // Kahoot leaves these questions out, whoever imports the file.
     if (exported.tooLong) {
       this.notificationService.warning(this.messages.get('common.kahootTooLong.title', { count: exported.tooLong }),
         this.messages.get('common.kahootTooLong.body'));

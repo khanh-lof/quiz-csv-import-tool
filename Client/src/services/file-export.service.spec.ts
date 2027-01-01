@@ -105,7 +105,7 @@ describe('FileExportService Kahoot export', () => {
     const exported = service.exportFileFromCsvContent('Lesson-Kahoot.csv',
       '"1","你好, là gì?","xin chào","3/4","007","","20","1"\n"2","b","c","d","","","30","2"', ExportType.Kahoot);
 
-    expect(exported).toEqual({ fileName: 'Lesson-Kahoot.xlsx', tooLong: 0 });
+    expect(exported).toEqual({ fileName: 'Lesson-Kahoot.xlsx', tooLong: 0, xlsx: jasmine.any(Uint8Array) });
     const cells = await sheet();
     expect(cells['A8']).toBeUndefined();
     expect(cells['B8'].v).toBe('Question - max 95 characters');

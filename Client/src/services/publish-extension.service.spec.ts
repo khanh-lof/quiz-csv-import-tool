@@ -165,10 +165,67 @@ describe('PublishExtensionService', () => {
     });
   });
 
+  describe('Kahoot', () => {
+    it('sends the xlsx under the kahoot type and shows the link', async () => {
+      service.sendImport('kahoot', 'HSK1-Bai1', 'HSK1-Bai1-Kahoot.xlsx', new Uint8Array([80, 75]));
+      expect(sent[0]).toEqual(jasmine.objectContaining({ type: 'kahoot-import', fileName: 'HSK1-Bai1-Kahoot.xlsx', base64: 'UEs=' }));
+
+      const shareUrl = 'https://create.kahoot.it/details/abc';
+      reply({
+        source: 'quiztool-extension',
+        type: 'kahoot-import-result',
+        requestId: sent[0].requestId,
+        title: 'HSK1-Bai1',
+        ok: true,
+        shareUrl
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(notifications.success).toHaveBeenCalledWith('Đã publish quiz trên Kahoot',
+        jasmine.stringContaining(`href="${shareUrl}"`), jasmine.anything());
+    });
+
+    it('downloads the xlsx after a failed publish', () => {
+      const xlsx = new Uint8Array([1]);
+      service.sendImport('kahoot', 'x', 'f.xlsx', xlsx);
+      reply({
+        source: 'quiztool-extension',
+        type: 'kahoot-import-result',
+        requestId: sent[0].requestId,
+        title: 'x',
+        ok: false,
+        error: 'không import file được'
+      });
+
+      expect(downloadXlsx).toHaveBeenCalledOnceWith('f.xlsx', xlsx);
+      expect(notifications.error).toHaveBeenCalledWith('Kahoot chưa publish được',
+        jasmine.stringContaining('f.xlsx'), jasmine.anything());
+    });
+  });
+
+  describe('blockedReason', () => {
+    afterEach(() => delete document.documentElement.dataset['quiztoolExtension']);
+
+    it('asks for an update of an extension from before Kahoot, for Kahoot only', () => {
+      expect(service.blockedReason('kahoot')).toBe('Chưa cài tiện ích QuizTool');
+
+      document.documentElement.dataset['quiztoolExtension'] = '0.2.0';
+      expect(service.blockedReason('kahoot')).toBe('Cần cập nhật tiện ích QuizTool');
+      expect(service.blockedReason('wayground')).toBe('');
+
+      for (const version of ['0.3.0', '0.10.0', '1.0']) {
+        document.documentElement.dataset['quiztoolExtension'] = version;
+        expect(service.blockedReason('kahoot')).toBe('');
+      }
+    });
+  });
+
   describe('platformFor', () => {
     it('maps the platforms the extension can publish to and nothing else', () => {
       expect(PublishExtensionService.platformFor(ExportType.Wayground)).toBe('wayground');
       expect(PublishExtensionService.platformFor(ExportType.GimKit)).toBe('gimkit');
+      expect(PublishExtensionService.platformFor(ExportType.Kahoot)).toBe('kahoot');
       expect(PublishExtensionService.platformFor(ExportType.Blooket)).toBeNull();
       expect(PublishExtensionService.platformFor(ExportType.GestureQuiz)).toBeNull();
       expect(PublishExtensionService.platformFor(null)).toBeNull();

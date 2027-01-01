@@ -140,12 +140,12 @@
                         <nz-icon nzTheme="outline" nzType="download"/>
                         {{ 'ai.action.downloadFile' | msg }}
                       </li>
-                      @if (job.exportType === ExportType.Wayground || job.exportType === ExportType.GimKit) {
-                        <!-- The extension imports and publishes the quiz in the user's Wayground or Gimkit tab; without it the
+                      @if (publishPlatformOf(job)) {
+                        <!-- The extension imports and publishes the quiz in the user's tab of the platform; without it the
                              download above is the only way, and the title says why. -->
-                        <li (click)="exportJob(job, true)" [nzDisabled]="!extensionInstalled"
+                        <li (click)="exportJob(job, true)" [nzDisabled]="!!publishBlockedReason(job)"
                             nz-tooltip
-                            [nzTooltipTitle]="extensionInstalled ? '' : ('common.extensionMissing' | msg)"
+                            [nzTooltipTitle]="publishBlockedReason(job)"
                             nz-menu-item>
                           <nz-icon nzTheme="outline" nzType="cloud-upload"/>
                           {{ 'ai.action.autoPublish' | msg }}

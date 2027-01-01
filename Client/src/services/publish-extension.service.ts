@@ -10,14 +10,16 @@ const EXTENSION_ZIP_URL = '/api/extension';
 const EXTENSION_ZIP_NAME = 'quiztool-extension.zip';
 
 // The platforms the extension can create a quiz on, and what each is called to the user.
-export type PublishPlatform = 'wayground' | 'gimkit';
-const PLATFORM_NAMES: Record<PublishPlatform, string> = { wayground: 'Wayground', gimkit: 'Gimkit' };
+export type PublishPlatform = 'wayground' | 'gimkit' | 'kahoot';
+const PLATFORM_NAMES: Record<PublishPlatform, string> = { wayground: 'Wayground', gimkit: 'Gimkit', kahoot: 'Kahoot' };
+// The first extension version that publishes to Kahoot; an older one ignores the request without a word.
+const KAHOOT_MIN_VERSION = [0, 3];
 
 // Talks to the optional QuizTool browser extension (`../Extension`), which creates and publishes the
-// quiz in the user's own logged-in Wayground or Gimkit tab and reports the quiz's share link back. The
+// quiz in the user's own logged-in Wayground, Gimkit or Kahoot tab and reports the quiz's share link back. The
 // extension's content script marks the page with `data-quiztool-extension` and listens for the
 // request below, then posts a result back. Both shapes are hand-kept in step with `Extension/bridge.js`.
-// The type is `<platform>-import`, and its file is an .xlsx for Wayground and a .csv for Gimkit.
+// The type is `<platform>-import`, and its file is an .xlsx for Wayground and Kahoot and a .csv for Gimkit.
 export interface PublishImportMessage {
   source: 'quiztool';
   type: `${PublishPlatform}-import`;
@@ -52,13 +54,15 @@ export class PublishExtensionService {
     window.addEventListener('message', event => this.onMessage(event));
   }
 
-  // The platform the extension publishes this export type to, or null when it cannot (Blooket, Kahoot, the games).
+  // The platform the extension publishes this export type to, or null when it cannot (Blooket, the games).
   public static platformFor(exportType: ExportType | null | undefined): PublishPlatform | null {
     switch (exportType) {
       case ExportType.Wayground:
         return 'wayground';
       case ExportType.GimKit:
         return 'gimkit';
+      case ExportType.Kahoot:
+        return 'kahoot';
       default:
         return null;
     }
@@ -84,6 +88,17 @@ export class PublishExtensionService {
   // The bridge script runs at document_start, so this is already true when the first component renders.
   public isInstalled(): boolean {
     return !!document.documentElement.dataset['quiztoolExtension'];
+  }
+
+  // Why the installed extension cannot publish to this platform, for the button's tooltip; empty when it can.
+  public blockedReason(platform: PublishPlatform | null): string {
+    if (!this.isInstalled()) return this.messages.get('common.extensionMissing');
+    if (platform === 'kahoot') {
+      const [major, minor = 0] = document.documentElement.dataset['quiztoolExtension']!.split('.').map(Number);
+      const [minMajor, minMinor] = KAHOOT_MIN_VERSION;
+      if (major < minMajor || major === minMajor && minor < minMinor) return this.messages.get('common.extensionOutdated');
+    }
+    return '';
   }
 
   // Hands the file to the extension, which opens a tab on the platform, publishes the quiz there and
@@ -116,7 +131,7 @@ export class PublishExtensionService {
   private onMessage(event: MessageEvent): void {
     if (event.source !== window || event.origin !== window.location.origin) return;
     const result = event.data as PublishImportResult;
-    if (result?.source !== 'quiztool-extension' || !/^(wayground|gimkit)-import-result$/.test(result.type)) return;
+    if (result?.source !== 'quiztool-extension' || !/^(wayground|gimkit|kahoot)-import-result$/.test(result.type)) return;
     const file = this.pendingRequests.get(result.requestId);
     if (!file) return;
     this.pendingRequests.delete(result.requestId);
@@ -137,10 +152,10 @@ export class PublishExtensionService {
   }
 
   private downloadForManualImport(file: { platform: PublishPlatform, fileName: string, bytes: Uint8Array }): void {
-    if (file.platform === 'wayground') {
-      this.fileExportService.downloadXlsx(file.fileName, file.bytes);
-    } else {
+    if (file.platform === 'gimkit') {
       this.fileExportService.downloadBlob(file.fileName, new Blob([file.bytes as BlobPart], { type: 'text/csv;charset=utf-8' }));
+    } else {
+      this.fileExportService.downloadXlsx(file.fileName, file.bytes);
     }
   }
 

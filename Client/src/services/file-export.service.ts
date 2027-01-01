@@ -12,7 +12,7 @@ import { parseCsvRows } from '../models/csv-text';
 import { isTooLongForKahoot } from '../models/kahoot';
 import * as XLSX from 'xlsx';
 
-// What an export built. For Wayground it also carries the .xlsx itself and for Gimkit the .csv's UTF-8
+// What an export built. For Wayground and Kahoot it also carries the .xlsx itself and for Gimkit the .csv's UTF-8
 // bytes, so the same file (with the same randomly drawn wrong answers) can be handed to the QuizTool
 // browser extension. `tooLong` is how many questions Kahoot will refuse for their length.
 export interface ExportedFile {
@@ -84,7 +84,7 @@ export class FileExportService {
 
   // Both exports return the file they built (Wayground's and Kahoot's become .xlsx), or null when there was nothing
   // to export. The file is downloaded unless `download` is false, as when the extension takes the
-  // Wayground file instead.
+  // file instead.
   public exportFile(filename: string, rows: QuestionDefinition[], exportType: ExportType = ExportType.GimKit,
                     download = true): ExportedFile | null {
     if (!rows || !rows.length) return null;
@@ -163,10 +163,12 @@ export class FileExportService {
       case ExportType.Kahoot: {
         const rows = parseCsvRows(csvResult);
         const xlsxName = filename.replace(/\.csv$/i, '') + '.xlsx';
-        if (download) this.downloadXlsx(xlsxName, FileExportService.buildKahootXlsx(rows));
+        const xlsx = FileExportService.buildKahootXlsx(rows);
+        if (download) this.downloadXlsx(xlsxName, xlsx);
         return {
           fileName: xlsxName,
-          tooLong: rows.slice(KAHOOT_HEADER_ROWS).filter(isTooLongForKahoot).length
+          tooLong: rows.slice(KAHOOT_HEADER_ROWS).filter(isTooLongForKahoot).length,
+          xlsx
         };
       }
       case ExportType.GimKit: {

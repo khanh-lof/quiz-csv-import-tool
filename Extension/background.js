@@ -2,10 +2,11 @@
 // id, so a platform page acts only on a job created for its own tab. When the job finishes, the
 // result goes back to the QuizTool tab that asked for it.
 const JOB_TTL_MS = 10 * 60 * 1000;
-// Where each platform's "create a quiz" flow starts; both redirect to their login first if needed.
+// Where each platform's "create a quiz" flow starts; each redirects to their login first if needed.
 const START_URLS = {
   wayground: 'https://wayground.com/activity/admin/assessment',
   gimkit: 'https://www.gimkit.com/create',
+  kahoot: 'https://create.kahoot.it/creator',
 };
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

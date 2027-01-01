@@ -39,7 +39,7 @@ import { CsvImportService } from '../../services/csv-import.service';
 import { PendingImportService } from '../../services/pending-import.service';
 import { KAHOOT_COLUMNS } from '../../models/kahoot';
 import { FileExportService } from '../../services/file-export.service';
-import { PublishExtensionService } from '../../services/publish-extension.service';
+import { PublishExtensionService, PublishPlatform } from '../../services/publish-extension.service';
 import { RadicalsPageService } from '../../services/radicals-page.service';
 import { AssignDialog } from '../assignments/assign-dialog/assign-dialog';
 import { NzTooltipDirective } from 'ng-zorro-antd/tooltip';
@@ -108,8 +108,6 @@ export class AiJobs implements OnInit {
   private readonly messages = inject(Messages);
   // Lets the filter accept any level a job could have (HSK 3.0 goes to 9, an English course's grades to 12).
   protected readonly maxLevel = Math.max(hskMaxLevel(HskStandard.V3), 12);
-  // Publishing needs the extension; without it only the download works.
-  protected readonly extensionInstalled: boolean;
   protected platformName(exportType: ExportType): string {
     return FileExportService.platformName(exportType, this.messages);
   }
@@ -170,7 +168,6 @@ export class AiJobs implements OnInit {
     private readonly modalService: NzModalService,
     private readonly router: Router,
   ) {
-    this.extensionInstalled = publishExtensionService.isInstalled();
   }
 
   ngOnInit(): void {
@@ -266,8 +263,8 @@ export class AiJobs implements OnInit {
     this.assignOpen.set(true);
   }
 
-  // A creative job is already a whole quiz: build the platform's file, then download it, or (Wayground
-  // and Gimkit only, the user's choice per job) let the extension publish it.
+  // A creative job is already a whole quiz: build the platform's file, then download it, or (only
+  // where the extension can, the user's choice per job) let the extension publish it.
   protected exportJob(job: AiJob, publish: boolean): void {
     const exportType = job.exportType!;
     const exported = this.fileExportService.exportFileFromCsvContent(
@@ -284,10 +281,21 @@ export class AiJobs implements OnInit {
     } else if (exportType === ExportType.GestureQuiz) {
       this.notificationService.success(this.messages.get('ai.history.downloaded.title'),
         this.messages.get('ai.history.downloaded.body'));
-    } else if (exported.tooLong) {
+    }
+    // Kahoot leaves these questions out, whoever imports the file.
+    if (exported.tooLong) {
       this.notificationService.warning(this.messages.get('common.kahootTooLong.title', { count: exported.tooLong }),
         this.messages.get('common.kahootTooLong.body'));
     }
+  }
+
+  // The platform the extension can publish this job to, or null.
+  protected publishPlatformOf(job: AiJob): PublishPlatform | null {
+    return PublishExtensionService.platformFor(job.exportType);
+  }
+
+  protected publishBlockedReason(job: AiJob): string {
+    return this.publishExtensionService.blockedReason(this.publishPlatformOf(job));
   }
 
   protected canRetry(job: AiJob): boolean {
