@@ -74,6 +74,70 @@ func TestRenderGimKitAndBlooket(t *testing.T) {
 	}
 }
 
+func TestRenderKahoot(t *testing.T) {
+	v := testVocabulary(3, 1)
+	text, err := Render(request(csvgen.Kahoot, v), picksOf(mc("q", v, 0, Easy, SkillMeaning), trueFalse("tf", v, 1), wordOrder("wo", v, 2)), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, row := range readRows(t, text) {
+		if len(row) != 8 || row[0] != strconv.Itoa(i+1) || row[6] != "20" {
+			t.Fatalf("row %q", row)
+		}
+		answer, _ := strconv.Atoi(row[7])
+		if answer < 1 || answer > 4 {
+			t.Fatalf("correct answer %q", row[7])
+		}
+		if picked := row[1+answer]; picked != "từ 1" && picked != "Sai" && picked != "我喜欢词3。" {
+			t.Errorf("row %d: the correct answer points at %q", i, picked)
+		}
+	}
+}
+
+func TestKahootTakesOnlyShortTexts(t *testing.T) {
+	v := testVocabulary(3, 1)
+	stem := func(q store.Question, n int) store.Question {
+		q.Stem.Text = strings.Repeat("ă", n)
+		return q
+	}
+	answer := func(n int) store.Question {
+		q := mc("q", v, 0, Easy, SkillMeaning)
+		q.Answer.Text = strings.Repeat("ă", n)
+		return q
+	}
+	wrong := func(place, n int) store.Question {
+		q := mc("q", v, 0, Easy, SkillMeaning)
+		q.Distractors = append(q.Distractors, store.Text{Text: "sai 4"})
+		q.Distractors[place].Text = strings.Repeat("ă", n)
+		return q
+	}
+	prefix := runeCount(trueFalsePrefix)
+	order := wordOrder("wo", v, 2)
+	shown := runeCount(wordOrderStem(&order, chunkTexts(&order))) - runeCount(order.Stem.Text)
+	for name, tt := range map[string]struct {
+		q    store.Question
+		want bool
+	}{
+		"longest stem":             {stem(mc("q", v, 0, Easy, SkillMeaning), 95), true},
+		"stem too long":            {stem(mc("q", v, 0, Easy, SkillMeaning), 96), false},
+		"longest true/false":       {stem(trueFalse("q", v, 0), 95-prefix), true},
+		"true/false with prefix":   {stem(trueFalse("q", v, 0), 96-prefix), false},
+		"longest sentence":         {stem(order, 95-shown), true},
+		"sentence with its chunks": {stem(order, 96-shown), false},
+		"longest answer":           {answer(60), true},
+		"answer too long":          {answer(61), false},
+		"wrong answer too long":    {wrong(2, 61), false},
+		"fourth wrong, not shown":  {wrong(3, 61), true},
+	} {
+		if got := accepts(csvgen.Kahoot, &tt.q); got != tt.want {
+			t.Errorf("%s: %v, want %v", name, got, tt.want)
+		}
+		if !accepts(csvgen.GimKit, &tt.q) {
+			t.Errorf("%s: GimKit has no such limit", name)
+		}
+	}
+}
+
 func TestRenderWayground(t *testing.T) {
 	v := testVocabulary(3, 1)
 	visual := mc("v", v, 0, Easy, SkillVisual)

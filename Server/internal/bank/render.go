@@ -12,7 +12,7 @@ import (
 	"quiz-csv-import-tool/server/internal/store"
 )
 
-// blooketSeconds is Blooket's time per question, the client's own builder's.
+// blooketSeconds is the time per question of Blooket and Kahoot, the client's own builders'.
 const blooketSeconds = 20
 
 // trueFalsePrefix tells the learner of a platform without a true/false game what to answer.
@@ -39,7 +39,7 @@ func Render(req Request, picks []Pick, seed uint64) (string, error) {
 		case csvgen.GimKit:
 			correct, wrong := choices(q)
 			row = append([]string{stem(q, rng), correct}, padded(wrong, 3)...)
-		case csvgen.Blooket:
+		case csvgen.Blooket, csvgen.Kahoot:
 			options, answer := shuffled(q, 4, rng)
 			row = append([]string{strconv.Itoa(i + 1), stem(q, rng)}, options...)
 			row = append(row, strconv.Itoa(blooketSeconds), strconv.Itoa(answer))
@@ -65,13 +65,21 @@ func stem(q *store.Question, rng *rand.Rand) string {
 	case FormatTrueFalse:
 		return trueFalsePrefix + q.Stem.Text
 	case FormatWordOrder:
-		chunks := make([]string, len(q.Chunks))
-		for i, c := range q.Chunks {
-			chunks[i] = c.Text
-		}
-		return q.Stem.Text + " — " + strings.Join(mixed(chunks, rng), " / ")
+		return wordOrderStem(q, mixed(chunkTexts(q), rng))
 	}
 	return q.Stem.Text
+}
+
+func wordOrderStem(q *store.Question, chunks []string) string {
+	return q.Stem.Text + " — " + strings.Join(chunks, " / ")
+}
+
+func chunkTexts(q *store.Question) []string {
+	texts := make([]string, len(q.Chunks))
+	for i, c := range q.Chunks {
+		texts[i] = c.Text
+	}
+	return texts
 }
 
 // choices are the right answer and the wrong ones of a question shown with options.

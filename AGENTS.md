@@ -5,7 +5,7 @@ This file provides guidance to AI when working with code in this repository.
 ## What this is
 
 QuizTool turns photos of a Chinese (HSK) or English lesson into a quiz file that can be imported into GimKit,
-Blooket, or Wayground, or into a quiz that QuizTool plays itself as a webcam gesture game
+Blooket, Wayground, or Kahoot, or into a quiz that QuizTool plays itself as a webcam gesture game
 ("Game"). A teacher can also hand a Game to students as a link ("Giao bài"): they play it
 with no account and the teacher watches their leaderboard. Besides quizzes, the AI page builds one
 exercise page, "Ghép bộ thủ" (the learner completes each character of the lesson's words by choosing its
@@ -210,7 +210,7 @@ Consequences to keep in mind when changing anything here:
 
 - The `ExportType` enum exists twice (`Client/src/models/export-type.ts` and
   `Server/internal/csvgen/options.go`) and is passed over the wire **by ordinal**: `GimKit`, `Blooket`,
-  `Wayground`, `GestureQuiz`, `Radicals` (0–4). Adding or reordering a member on one side silently mis-maps the other.
+  `Wayground`, `GestureQuiz`, `Radicals`, `Kahoot` (0–5). Adding or reordering a member on one side silently mis-maps the other.
 - Adding a new export platform means three coordinated changes: a client `CsvBuilder` (with a
   `CsvHeader` matching what the platform expects on import), an `exportTypeMessages` case
   on the server describing the same columns to the LLM, and the enum entry on both sides. `GestureQuiz`
@@ -234,6 +234,14 @@ Consequences to keep in mind when changing anything here:
   job. Meanwhile the Vercel server gives such a job 10 minutes before failing it (`store.ExpiryCutoffs`), and
   when its job list shows one waiting it requests the Render server's health check (at most once a minute) to
   wake it. The client sees the job keep running, its progress starting over.
+- **Kahoot** is imported by hand from an `.xlsx` laid out as Kahoot's official template
+  (`kahoot.com/files/2018/08/KahootQuizTemplate-3.xlsx`, read on 2027-01-01), by place: the header on row 8, the
+  questions from row 9, columns A to H being the number, the question, 4 answers, the seconds (5, 10, 20, 30, 60, 90
+  or 120) and the correct answer's number. The CSV has those 8 columns; `KahootCsvBuilder` adds the 8 rows above the
+  questions. Kahoot refuses a question over 95 characters or an answer over 60 (`csvgen.KahootMaxQuestion` /
+  `KahootMaxAnswer`, the client's `models/kahoot.ts`, kept in step by hand): the prompt says so, the question bank
+  leaves longer questions out (`bank.fitsKahoot`), and the client warns after a download how many are too long. It
+  takes no image from a spreadsheet. The extension does not publish to it.
 - Export output format is per-platform: GimKit, Blooket and Game download as `.csv`, Wayground is
   converted to `.xlsx` via `xlsx` before download (`FileExportService.download`).
 
@@ -319,7 +327,7 @@ New words only (no passages); the form calls its lessons "Unit".
 
 With `QUESTION_BANK=on` the quizzes of the textbooks above are built from stored questions instead of written
 whole by the model each time (details in [Server/AGENTS.md](Server/AGENTS.md)). This applies to GimKit, Blooket,
-Wayground and the Game, for a request without images. It is server-only: the client sends and reads the same job as
+Wayground, Kahoot and the Game, for a request without images. It is server-only: the client sends and reads the same job as
 before.
 
 - **A quiz the bank holds whole** is a job that is `done` as soon as it is created. It counts no AI call, calls
@@ -334,12 +342,12 @@ before.
 
 ## Quiz size
 
-A quiz of Gimkit, Blooket or Wayground has the number of questions the teacher types in the AI form's "Số câu hỏi"
+A quiz of Gimkit, Blooket, Wayground or Kahoot has the number of questions the teacher types in the AI form's "Số câu hỏi"
 (10 to 50), or, left empty ("Tự động"), a quarter more than the lessons' words, 20 to 40 (`csvgen.QuizSize`; a lesson
 of under 5 words gets 4 per word, never under 10). It never has more. A word is left out only when the quiz has fewer
 places than words; the words left out then change from quiz to quiz, and each lesson keeps its share of the places.
 
-- **The wire.** `questionCount=30` on `POST csv/jobs`, read only for those three platforms
+- **The wire.** `questionCount=30` on `POST csv/jobs`, read only for those four platforms
   (`ExportType.TakesQuestionCount`, the client's `takesQuestionCount`): absent means `QuizSize`, out of range is 400
   `Invalid questionCount parameter.`, and the Game and Radicals ignore it. The limits are `csvgen.MinQuestionCount` /
   `MaxQuestionCount` and the client's `models/quiz-size.ts`, kept in step by hand.
@@ -353,7 +361,7 @@ Neither Wayground nor Gimkit has a public API for creating quizzes, so `Extensio
 import UI in the user's logged-in tab (Wayground: spreadsheet import and Publish; Gimkit: New Kit, Import from
 Spreadsheet and All Done), then hands the quiz's share link back. The SPA side is `PublishExtensionService`
 (`PublishPlatform` is `'wayground' | 'gimkit'`, `platformFor(exportType)` maps an export type to one, `null` for
-Blooket and the games):
+Blooket, Kahoot and the games):
 - On the vocabulary table, when Wayground or Gimkit is the chosen platform, the page shows two buttons:
   **Tải file** (download the file for a manual import) and **Publish lên <platform>** (hand it to the
   extension, disabled with a tooltip when it is not installed). The AI jobs table likewise shows both

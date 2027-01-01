@@ -96,7 +96,7 @@ interface AiGenerationForm {
   // Only for a Game: the stage numbers of the games the quiz has, and the questions each gets.
   gestureStages: FormControl<number[] | null>;
   questionsPerStage: FormControl<number | null>;
-  // Only for Gimkit, Blooket and Wayground; empty lets the server size the quiz.
+  // Only for Gimkit, Blooket, Wayground and Kahoot; empty lets the server size the quiz.
   questionCount: FormControl<number | null>;
 }
 
@@ -114,6 +114,7 @@ const PLATFORMS: readonly PlatformOption[] = [
   { value: ExportType.GimKit, label: 'Gimkit', icon: 'thunderbolt', logo: 'platforms/gimkit.webp', outputKey: 'ai.platform.csvFile' },
   { value: ExportType.Blooket, label: 'Blooket', icon: 'appstore', logo: 'platforms/blooket.webp', outputKey: 'ai.platform.csvFile' },
   { value: ExportType.Wayground, label: 'Wayground', icon: 'global', logo: 'platforms/wayground.webp', outputKey: 'ai.platform.excelFile' },
+  { value: ExportType.Kahoot, label: 'Kahoot', icon: 'trophy', outputKey: 'ai.platform.excelFile' },
   { value: ExportType.GestureQuiz, labelKey: 'ai.platform.game', icon: 'camera', outputKey: 'ai.platform.camera' },
   { value: ExportType.Radicals, labelKey: 'ai.platform.radicals', icon: 'build', outputKey: 'ai.platform.exercisePage' },
 ];

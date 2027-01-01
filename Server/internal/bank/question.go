@@ -64,7 +64,7 @@ const (
 )
 
 // Platforms are the export types the bank builds quizzes for. Radicals builds its exercise from pools of its own.
-var Platforms = []csvgen.ExportType{csvgen.GimKit, csvgen.Blooket, csvgen.Wayground, csvgen.GestureQuiz}
+var Platforms = []csvgen.ExportType{csvgen.GimKit, csvgen.Blooket, csvgen.Wayground, csvgen.GestureQuiz, csvgen.Kahoot}
 
 // stageSpec is what a Game stage takes, from gesture_quiz_stages.txt: the format, the options the player picks
 // from (0 for the stages without), the difficulty levels and the skills (any when empty).
@@ -144,7 +144,7 @@ func isFingerNumber(text string) bool {
 }
 
 // accepts says whether the platform can show q: GimKit and Blooket take the questions with options and no image,
-// Wayground every format and images too. The Game is decided per stage (fitsStage).
+// Kahoot those of them short enough for it (fitsKahoot), Wayground every format and images too. The Game is decided per stage (fitsStage).
 func accepts(t csvgen.ExportType, q *store.Question) bool {
 	switch t {
 	case csvgen.GestureQuiz:
@@ -160,7 +160,31 @@ func accepts(t csvgen.ExportType, q *store.Question) bool {
 	if q.Skill == SkillVisual || q.Format == FormatTyped {
 		return false
 	}
-	return q.Format != FormatWordOrder || len(q.Distractors) > 0
+	if q.Format == FormatWordOrder && len(q.Distractors) == 0 {
+		return false
+	}
+	return t != csvgen.Kahoot || fitsKahoot(q)
+}
+
+// fitsKahoot says whether the texts Kahoot would show of q, as Render writes them, are within what it imports.
+func fitsKahoot(q *store.Question) bool {
+	question := q.Stem.Text
+	switch q.Format {
+	case FormatTrueFalse:
+		question = trueFalsePrefix + question
+	case FormatWordOrder:
+		question = wordOrderStem(q, chunkTexts(q))
+	}
+	if runeCount(question) > csvgen.KahootMaxQuestion {
+		return false
+	}
+	correct, wrong := choices(q)
+	for _, answer := range append([]string{correct}, wrong[:min(len(wrong), 3)]...) {
+		if runeCount(answer) > csvgen.KahootMaxAnswer {
+			return false
+		}
+	}
+	return true
 }
 
 // Fingerprint identifies a question by its content: the format, the stem and the answer, in NFC, with runs of

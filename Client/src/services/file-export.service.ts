@@ -5,18 +5,25 @@ import { BlooketCsvBuilder } from './blooket-csv-builder';
 import { QuestionDefinition } from '../models/question-definition';
 import { ExportType } from '../models/export-type';
 import { WaygroundCsvBuilder } from './wayground-csv-builder';
+import { KahootCsvBuilder } from './kahoot-csv-builder';
 import { GestureQuizCsvBuilder } from './gesture-quiz-csv-builder';
 import { fileSafeLabel } from './file-name';
+import { parseCsvRows } from '../models/csv-text';
+import { isTooLongForKahoot } from '../models/kahoot';
 import * as XLSX from 'xlsx';
 
 // What an export built. For Wayground it also carries the .xlsx itself and for Gimkit the .csv's UTF-8
 // bytes, so the same file (with the same randomly drawn wrong answers) can be handed to the QuizTool
-// browser extension.
+// browser extension. `tooLong` is how many questions Kahoot will refuse for their length.
 export interface ExportedFile {
   fileName: string;
+  tooLong?: number;
   xlsx?: Uint8Array;
   csv?: Uint8Array;
 }
+
+// The rows of Kahoot's sheet above its first question, the last of them the header.
+const KAHOOT_HEADER_ROWS = 8;
 
 @Injectable({
   providedIn: 'root',
@@ -26,6 +33,7 @@ export class FileExportService {
   constructor(private readonly gimKitCsvBuilder: GimkitCsvBuilder,
               private readonly blooketCsvBuilder: BlooketCsvBuilder,
               private readonly waygroundCsvBuilder: WaygroundCsvBuilder,
+              private readonly kahootCsvBuilder: KahootCsvBuilder,
               private readonly gestureQuizCsvBuilder: GestureQuizCsvBuilder) {
   }
 
@@ -37,6 +45,8 @@ export class FileExportService {
         return 'Blooket';
       case ExportType.Wayground:
         return 'Wayground';
+      case ExportType.Kahoot:
+        return 'Kahoot';
       case ExportType.GestureQuiz:
         return messages.get('ai.platform.game');
       case ExportType.Radicals:
@@ -62,7 +72,17 @@ export class FileExportService {
     }));
   }
 
-  // Both exports return the file they built (Wayground's becomes .xlsx), or null when there was nothing
+  // Kahoot's sheet from its rows. The texts stay texts (buildXlsx would read an answer such as "3/4" as a date); only the
+  // question number and the seconds are numbers, as in Kahoot's template.
+  public static buildKahootXlsx(rows: string[][]): Uint8Array {
+    const cells = rows.map((row, r) => row.map((text, c) =>
+      text === '' ? null : r >= KAHOOT_HEADER_ROWS && (c === 0 || c === 6) && Number.isFinite(Number(text)) ? Number(text) : text));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(cells), 'Sheet1');
+    return new Uint8Array(XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }));
+  }
+
+  // Both exports return the file they built (Wayground's and Kahoot's become .xlsx), or null when there was nothing
   // to export. The file is downloaded unless `download` is false, as when the extension takes the
   // Wayground file instead.
   public exportFile(filename: string, rows: QuestionDefinition[], exportType: ExportType = ExportType.GimKit,
@@ -94,6 +114,8 @@ export class FileExportService {
         return this.blooketCsvBuilder.buildFromRows(rows);
       case ExportType.Wayground:
         return this.waygroundCsvBuilder.buildFromRows(rows);
+      case ExportType.Kahoot:
+        return this.kahootCsvBuilder.buildFromRows(rows);
       case ExportType.GestureQuiz:
         return this.gestureQuizCsvBuilder.buildFromRows(rows);
       default:
@@ -109,6 +131,8 @@ export class FileExportService {
         return this.blooketCsvBuilder.buildFromCsvContent(csvContent);
       case ExportType.Wayground:
         return this.waygroundCsvBuilder.buildFromCsvContent(csvContent);
+      case ExportType.Kahoot:
+        return this.kahootCsvBuilder.buildFromCsvContent(csvContent);
       case ExportType.GestureQuiz:
         return this.gestureQuizCsvBuilder.buildFromCsvContent(csvContent);
       default:
@@ -134,6 +158,15 @@ export class FileExportService {
         return {
           fileName: xlsxName,
           xlsx
+        };
+      }
+      case ExportType.Kahoot: {
+        const rows = parseCsvRows(csvResult);
+        const xlsxName = filename.replace(/\.csv$/i, '') + '.xlsx';
+        if (download) this.downloadXlsx(xlsxName, FileExportService.buildKahootXlsx(rows));
+        return {
+          fileName: xlsxName,
+          tooLong: rows.slice(KAHOOT_HEADER_ROWS).filter(isTooLongForKahoot).length
         };
       }
       case ExportType.GimKit: {

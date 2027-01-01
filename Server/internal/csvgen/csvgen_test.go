@@ -108,7 +108,8 @@ func TestParseCreativeOptions(t *testing.T) {
 			return o.CourseName == "" // courseName only applies to Other
 		}},
 		{query: "courseType=0&level=1&lessonNumbers=1", wantErr: "Invalid or missing exportType parameter."},
-		{query: "exportType=5&courseType=0&level=1&lessonNumbers=1", wantErr: "Invalid or missing exportType parameter."},
+		{query: "exportType=5&courseType=0&level=1&lessonNumbers=1&questionCount=30", check: func(o Options) bool { return o.ExportType == Kahoot && o.QuestionCount == 30 }},
+		{query: "exportType=6&courseType=0&level=1&lessonNumbers=1", wantErr: "Invalid or missing exportType parameter."},
 		{query: "exportType=0&courseType=9&level=1&lessonNumbers=1", wantErr: "Invalid or missing courseType parameter."},
 		{query: "exportType=0&courseType=2&lessonNumbers=1", wantErr: "Invalid or missing courseName parameter."},
 		{query: "exportType=0&courseType=2&courseName=" + strings.Repeat("字", 100) + "&lessonNumbers=1", wantErr: NoTextbookMessage},
@@ -726,6 +727,20 @@ func TestBuildCreativeRequestStatesTheQuestionCount(t *testing.T) {
 	opts.ExportType, opts.QuestionCount = GestureQuiz, 0
 	if got := count(opts); len(got) != 0 {
 		t.Errorf("the Game states its count in its own message: %q", got)
+	}
+}
+
+func TestKahootRequestStatesItsLimits(t *testing.T) {
+	level := 1
+	req := buildCreativeRequest("m", 0, nil, Options{ExportType: Kahoot, CourseType: Hsk, HskStandard: Hsk3, Level: &level, LessonNumbers: []int{3}})
+	texts := strings.Join(textsOf(t, req), "\n")
+	for _, want := range []string{"CSV columns: Question #,Question,Answer 1,", "at most 95 characters and an Answer at most 60", "Number of questions: write exactly "} {
+		if !strings.Contains(texts, want) {
+			t.Errorf("the request does not say %q", want)
+		}
+	}
+	if len(req.Tools) != 0 {
+		t.Error("Kahoot imports no image, so there is nothing to search for")
 	}
 }
 

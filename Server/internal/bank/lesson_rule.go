@@ -19,17 +19,18 @@ const ruleSeeds = 5
 
 // largestRequests are the quizzes that ask the most of a lesson: the Game with every stage at its most questions, and
 // the largest quiz of the other platforms. The Game comes first since its questions are the most particular, and
-// serve the others too. Blooket takes what GimKit takes.
+// serve the others too. Blooket takes what GimKit takes, and Kahoot the shorter of them.
 func largestRequests(language csvgen.Language, vocabulary csvgen.Vocabulary) []Request {
 	base := Request{Language: language, Vocabulary: vocabulary}
-	game, gimkit, wayground := base, base, base
+	game, kahoot, gimkit, wayground := base, base, base, base
 	game.Platform, game.PerStage = csvgen.GestureQuiz, csvgen.MaxQuestionsPerStage
 	for stage := gesturequiz.FirstStage; stage <= gesturequiz.LastStage; stage++ {
 		game.Stages = append(game.Stages, stage)
 	}
+	kahoot.Platform, kahoot.Size = csvgen.Kahoot, csvgen.MaxQuestionCount
 	gimkit.Platform, gimkit.Size = csvgen.GimKit, csvgen.MaxQuestionCount
 	wayground.Platform, wayground.Size = csvgen.Wayground, csvgen.MaxQuestionCount
-	return []Request{game, gimkit, wayground}
+	return []Request{game, kahoot, gimkit, wayground}
 }
 
 // LessonSpecs plans the questions to add to pool (the bank's for the vocabulary's book and language) for the largest

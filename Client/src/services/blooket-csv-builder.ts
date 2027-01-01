@@ -7,7 +7,7 @@ import { CsvBuilderBase } from './csv-builder-base';
   providedIn: 'root',
 })
 export class BlooketCsvBuilder extends CsvBuilderBase {
-  protected override readonly CsvHeader = '"Blooket\n' +
+  protected override readonly CsvHeader: string = '"Blooket\n' +
     'Import Template",,,,,,,\n' +
     'Question #,Question Text,Answer 1,Answer 2,Answer 3,Answer 4,Time Limit (sec),Correct Answer(s)';
   private separator = ',';

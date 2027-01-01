@@ -20,7 +20,7 @@ tool, never by you:
 
 1. **Each word** has its questions (below).
 2. **Each lesson** has enough for the largest quiz of every platform: the Game with all 6 stages at 10 questions each,
-   GimKit and Blooket at 50 questions, Wayground at 50 with its share of images. What is usually short is sentences to
+   GimKit, Blooket and Kahoot (stem up to 95 characters, options up to 60) at 50 questions, Wayground at 50 with its share of images. What is usually short is sentences to
    order (`word_order`, the Game's stage 6) and true/false statements (stage 1), and in a lesson of few words, a bit of
    everything. The tool plans those quizzes with the server's own planner (`LessonSpecs` in
    `Server/internal/bank/lesson_rule.go`), so there are no numbers to remember.
@@ -143,7 +143,7 @@ What the checks (`bank.Validate`) reject, so get it right the first time:
 
 Not rejected, but the question then does not count for the largest quizzes, and `status` keeps asking for it: the Game
 needs options of at most 8 Chinese characters and about 6 other words, and no bare 1–4 as an option, so keep mc options
-that short; GimKit and Blooket skip `typed` questions, and a word_order one without distractors.
+that short; GimKit, Blooket and Kahoot skip `typed` questions, and a word_order one without distractors.
 
 ### Visual questions
 

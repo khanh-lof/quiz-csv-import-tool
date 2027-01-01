@@ -81,6 +81,67 @@ describe('FileExportService Wayground export', () => {
   });
 });
 
+describe('FileExportService Kahoot export', () => {
+  let service: FileExportService;
+  let blobs: Blob[];
+
+  beforeEach(() => {
+    service = TestBed.inject(FileExportService);
+    blobs = [];
+    spyOn(URL, 'createObjectURL').and.callFake((blob: Blob | MediaSource) => {
+      blobs.push(blob as Blob);
+      return 'blob:quiztool-test';
+    });
+    spyOn(URL, 'revokeObjectURL');
+    spyOn(HTMLAnchorElement.prototype, 'click');
+  });
+
+  async function sheet(): Promise<XLSX.WorkSheet> {
+    const workbook = XLSX.read(await blobs[0].arrayBuffer(), { type: 'array' });
+    return workbook.Sheets[workbook.SheetNames[0]];
+  }
+
+  it('puts the header on row 8 and the questions from row 9, as Kahoot\'s template does', async () => {
+    const exported = service.exportFileFromCsvContent('Lesson-Kahoot.csv',
+      '"1","你好, là gì?","xin chào","3/4","007","","20","1"\n"2","b","c","d","","","30","2"', ExportType.Kahoot);
+
+    expect(exported).toEqual({ fileName: 'Lesson-Kahoot.xlsx', tooLong: 0 });
+    const cells = await sheet();
+    expect(cells['A8']).toBeUndefined();
+    expect(cells['B8'].v).toBe('Question - max 95 characters');
+    expect(cells['C8'].v).toBe('Answer 1 - max 60 characters');
+    expect(cells['G8'].v).toBe('Time limit (sec) - 5,10,20,30,60,90 or 120 secs');
+    expect(cells['H8'].v).toBe('Correct answer(s) - choose at least one');
+    expect(['A', 'B', 'C', 'D', 'E', 'G', 'H'].map(column => cells[column + '9'].v))
+      .toEqual([1, '你好, là gì?', 'xin chào', '3/4', '007', 20, '1']);
+    expect(cells['F9']).toBeUndefined();
+    expect(cells['B10'].v).toBe('b');
+  });
+
+  it('builds the table rows with 4 different answers and points at the right one', async () => {
+    const rows = ['一', '二', '三', '四', '五'].map((question, i) =>
+      ({ question, answer: `số ${i + 1}`, questionType: QuestionType.MultipleChoice }));
+    service.exportFile('Lesson-Kahoot.csv', rows, ExportType.Kahoot);
+
+    const cells = await sheet();
+    rows.forEach((row, i) => {
+      const line = 9 + i;
+      const answers = ['C', 'D', 'E', 'F'].map(column => cells[column + line].v);
+      expect(cells['B' + line].v).toBe(row.question);
+      expect(new Set(answers).size).toBe(4);
+      expect(answers[Number(cells['H' + line].v) - 1]).toBe(row.answer);
+    });
+  });
+
+  it('counts the questions Kahoot will refuse for their length', () => {
+    const row = (question: number, answer: number) => `1,${'ă'.repeat(question)},${'ă'.repeat(answer)},b,,,20,1`;
+    const exported = service.exportFileFromCsvContent('Quiz.csv', [row(95, 60), row(96, 1), row(1, 61)].join('\n'), ExportType.Kahoot, false);
+
+    expect(exported?.tooLong).toBe(2);
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+  });
+});
+
 describe('FileExportService Game export', () => {
   const rows = '1,你好是什么意思?,Xin chào,,,,\n2,"我叫___,你呢?",Lan,Mai,Hoa,,Điền tên';
   let service: FileExportService;

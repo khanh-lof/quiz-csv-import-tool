@@ -11,6 +11,7 @@ describe('quiz size', () => {
     expect(takesQuestionCount(ExportType.GimKit)).toBeTrue();
     expect(takesQuestionCount(ExportType.Blooket)).toBeTrue();
     expect(takesQuestionCount(ExportType.Wayground)).toBeTrue();
+    expect(takesQuestionCount(ExportType.Kahoot)).toBeTrue();
     expect(takesQuestionCount(ExportType.GestureQuiz)).toBeFalse();
     expect(takesQuestionCount(ExportType.Radicals)).toBeFalse();
     expect(takesQuestionCount(null)).toBeFalse();

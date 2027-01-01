@@ -125,7 +125,7 @@ export class VocabularyTable implements OnInit {
     return this.formGroup.get('listOfData') as FormArray<FormGroup<QuestionDefinitionForm>>;
   }
 
-  // The platform the extension can publish the chosen export type to; null for Blooket or no choice yet.
+  // The platform the extension can publish the chosen export type to; null for Blooket, Kahoot or no choice yet.
   protected get publishPlatform(): PublishPlatform | null {
     return PublishExtensionService.platformFor(this.formGroup.get('exportType')?.value);
   }
@@ -227,6 +227,10 @@ export class VocabularyTable implements OnInit {
       this.publishExtensionService.sendImport(platform, title, exported.fileName, bytes);
       this.publishExtensionService.notifyStarted(platform);
       return;
+    }
+    if (exported.tooLong) {
+      this.notificationService.warning(this.messages.get('common.kahootTooLong.title', { count: exported.tooLong }),
+        this.messages.get('common.kahootTooLong.body'));
     }
   }
 

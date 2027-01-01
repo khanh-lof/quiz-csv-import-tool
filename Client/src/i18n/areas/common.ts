@@ -9,6 +9,10 @@ export const common = {
   noData: 'Không có dữ liệu',
   extensionMissing: 'Chưa cài tiện ích QuizTool',
   creatingOnPlatform: 'Đang tạo quiz trên %platform%…',
+  kahootTooLong: {
+    title: '%count% câu quá dài cho Kahoot',
+    body: 'Kahoot chỉ nhận câu hỏi 95 ký tự, đáp án 60 ký tự.'
+  },
   publishLinkHint: 'Xong sẽ báo link ở đây.',
   notFound: 'Không tìm thấy bài này.',
   jobFailed: 'Lần tạo này bị lỗi.',

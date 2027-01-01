@@ -34,7 +34,7 @@ func TestAFilledLessonNeedsNoModel(t *testing.T) {
 			}
 			var reqs []Request
 			for size := csvgen.MinQuestionCount; size <= csvgen.MaxQuestionCount; size += 5 {
-				for _, platform := range []csvgen.ExportType{csvgen.GimKit, csvgen.Blooket, csvgen.Wayground} {
+				for _, platform := range []csvgen.ExportType{csvgen.GimKit, csvgen.Blooket, csvgen.Wayground, csvgen.Kahoot} {
 					req := request(platform, v)
 					req.Size = size
 					reqs = append(reqs, req)

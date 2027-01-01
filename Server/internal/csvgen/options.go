@@ -28,14 +28,23 @@ const (
 	// Radicals is not a quiz either: the "Ghép bộ thủ" exercise, built by package radicals from the lesson's
 	// words, which QuizTool plays and downloads as a page.
 	Radicals
+	// Kahoot is imported from a spreadsheet like Wayground; the client writes the .xlsx of Kahoot's own template.
+	Kahoot
 )
 
-var exportTypeNames = []string{"GimKit", "Blooket", "Wayground", "GestureQuiz", "Radicals"}
+var exportTypeNames = []string{"GimKit", "Blooket", "Wayground", "GestureQuiz", "Radicals", "Kahoot"}
 
 // TakesQuestionCount says whether the request may choose how many questions the quiz has (Options.QuestionCount).
 func (t ExportType) TakesQuestionCount() bool {
-	return t == GimKit || t == Blooket || t == Wayground
+	return t == GimKit || t == Blooket || t == Wayground || t == Kahoot
 }
+
+// The most characters Kahoot's importer takes in a question and in an answer, as its template states them. Keep in
+// step with Client/src/models/kahoot.ts.
+const (
+	KahootMaxQuestion = 95
+	KahootMaxAnswer   = 60
+)
 
 // CourseType identifies the course a lesson belongs to. Sent by ordinal; keep in the same order
 // as Client/src/models/course-type.ts. Each course teaches one language, see courseLanguages.
@@ -92,15 +101,15 @@ const (
 	DefaultQuestionsPerStage = 5
 )
 
-// The number of questions a teacher may choose for a quiz of GimKit, Blooket or Wayground. Keep in step with
+// The number of questions a teacher may choose for a quiz of GimKit, Blooket, Wayground or Kahoot. Keep in step with
 // Client/src/models/quiz-size.ts.
 const (
 	MinQuestionCount = 10
 	MaxQuestionCount = 50
 )
 
-// The size of a quiz of GimKit, Blooket or Wayground when the teacher does not choose it: a quarter more questions
-// than words, at least minQuizSize and at most maxQuizSize, so lessons of more words than that leave some out. A
+// The size of a quiz of GimKit, Blooket, Wayground or Kahoot when the teacher does not choose it: a quarter more
+// questions than words, at least minQuizSize and at most maxQuizSize, so lessons of more words than that leave some out. A
 // lesson of very few words reaches minQuizSize with no more than maxPadPerWord questions on each, and never has
 // fewer than smallestQuizSize.
 const (
@@ -152,12 +161,12 @@ type Options struct {
 	// always fills them for GestureQuiz; the accessors below also give a hand-built Options its defaults.
 	GestureStages     []int
 	QuestionsPerStage int
-	// QuestionCount is the number of questions the teacher chose for a quiz of GimKit, Blooket or Wayground, zero
+	// QuestionCount is the number of questions the teacher chose for a quiz of GimKit, Blooket, Wayground or Kahoot, zero
 	// when they left it to QuizSize; always zero for the other platforms.
 	QuestionCount int
 }
 
-// QuizQuestions is how many questions a quiz of GimKit, Blooket or Wayground on that many words has: the teacher's
+// QuizQuestions is how many questions a quiz of GimKit, Blooket, Wayground or Kahoot on that many words has: the teacher's
 // choice, else QuizSize.
 func (o Options) QuizQuestions(words int) int {
 	if o.QuestionCount > 0 {

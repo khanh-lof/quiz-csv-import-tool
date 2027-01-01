@@ -186,7 +186,7 @@ func buildCreativeRequest(model string, timeLimit time.Duration, images []Image,
 	return req
 }
 
-// questionCountMessage tells the model how many rows a quiz of GimKit, Blooket or Wayground has (a Game's count is
+// questionCountMessage tells the model how many rows a quiz of GimKit, Blooket, Wayground or Kahoot has (a Game's count is
 // in its own message). Empty when the count is not known: no count chosen, and no embedded textbook to size it by.
 func questionCountMessage(opts Options) string {
 	if !opts.ExportType.TakesQuestionCount() {
@@ -239,6 +239,12 @@ func exportTypeMessages(opts Options) []string {
 	switch opts.ExportType {
 	case GimKit, Blooket:
 		return []string{columns}
+	case Kahoot:
+		return []string{
+			columns,
+			fmt.Sprintf("Kahoot refuses longer texts: a Question has at most %d characters and an Answer at most %d, spaces and punctuation included. Shorten a question or an answer that would be longer.", KahootMaxQuestion, KahootMaxAnswer),
+			"Every question has 2 to 4 answers, the unused ones last and empty. Correct answer(s) is the number, 1 to 4, of the one right answer. Time limit (sec) is one of 5, 10, 20, 30, 60, 90 or 120; use 20 unless the question needs longer to read.",
+		}
 	case Wayground:
 		return []string{
 			columns,

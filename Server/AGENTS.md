@@ -205,7 +205,7 @@ Routes (`internal/api/server.go`), all under `/api` because the client calls rel
   `isCreative=true` switches to the creative prompt and requires `exportType`,
   `courseType` (one of the language's courses), `lessonNumbers`, plus `level` (HSK/YCT), and for GestureQuiz the
   optional `gestureStages` and `questionsPerStage` (see [Choosing the games](../AGENTS.md#the-gesture-quiz-game)), for
-  GimKit, Blooket and Wayground the optional `questionCount` (see [Quiz size](../AGENTS.md#quiz-size)) — parsed by
+  GimKit, Blooket, Wayground and Kahoot the optional `questionCount` (see [Quiz size](../AGENTS.md#quiz-size)) — parsed by
   `csvgen.ParseCreativeOptions` (400 with the message on failure). `lessonNumbers` is a comma-separated list
   of distinct lessons, each 1 or more, in any order (kept ascending in `Options.LessonNumbers`). A missing or
   bad list is 400 `Invalid or missing lessonNumbers
@@ -366,7 +366,7 @@ There is no CORS handling: the API is only called from the SPA's own origin (see
 
 `csvgen`:
 
-- `ExportType` (`GimKit`/`Blooket`/`Wayground`/`GestureQuiz`/`Radicals`, ordinals 0–4) and `CourseType`
+- `ExportType` (`GimKit`/`Blooket`/`Wayground`/`GestureQuiz`/`Radicals`/`Kahoot`, ordinals 0–5) and `CourseType`
   (`Hsk`/`Yct`/`Other`/`VocabReview10`) are passed by **ordinal** (the parser also takes the names, case-insensitively)
   and must stay in the same order as `Client/src/models/export-type.ts` and `course-type.ts`.
   `exportTypeMessages` must describe the same columns as the client's CsvBuilders, except for
@@ -498,7 +498,7 @@ questions, in order) and `fromBank` (how many of them the bank held before the j
 to the client.
 
 Question bank (`internal/bank`, `internal/store/questions*.go`, behind `QUESTION_BANK`): for a creative job on
-GimKit, Blooket, Wayground or the Game whose course has an embedded textbook and that has no images
+GimKit, Blooket, Wayground, Kahoot or the Game whose course has an embedded textbook and that has no images
 (`bank.NewRequest`), the quiz is built from stored questions.
 - **Questions** (`store.Question`, collection `MONGODB_QUESTIONS_COLLECTION`, shared by every user, so not scoped
   to a username): `book` (the textbook's folder), `language`, `targets` (the keys `word|pinyin|pos` of the words it

@@ -196,7 +196,7 @@ func TestQuotingErrorShowsTheFirstRows(t *testing.T) {
 }
 
 func TestShapeForEveryExportType(t *testing.T) {
-	widths := map[ExportType]int{GimKit: 5, Blooket: 8, Wayground: 11, GestureQuiz: 12}
+	widths := map[ExportType]int{GimKit: 5, Blooket: 8, Wayground: 11, GestureQuiz: 12, Kahoot: 8}
 	for exportType, want := range widths {
 		if got := shapeFor(true, Options{ExportType: exportType}).width(); got != want {
 			t.Errorf("export type %d: %d columns, want %d", exportType, got, want)

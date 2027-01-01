@@ -1,8 +1,8 @@
 # QuizTool
 
 QuizTool turns a Chinese (HSK/YCT) or English lesson into a quiz file you can import into
-[GimKit](https://www.gimkit.com), [Blooket](https://www.blooket.com) or
-[Wayground](https://wayground.com), or into a quiz QuizTool plays itself as a webcam gesture game. Pick a
+[GimKit](https://www.gimkit.com), [Blooket](https://www.blooket.com),
+[Wayground](https://wayground.com) or [Kahoot](https://kahoot.com), or into a quiz QuizTool plays itself as a webcam gesture game. Pick a
 textbook lesson (or upload photos), let an LLM write the questions, and download a `.csv` / `.xlsx` in the target
 platform's import format.
 
@@ -35,7 +35,7 @@ is described in [AGENTS.md](AGENTS.md).
   watches the leaderboard.
 - **Ghép bộ thủ** — an exercise page where the learner completes characters by choosing the missing component.
 - **Manual editing** — build or edit the question table by hand, or import an existing CSV.
-- **Export** to GimKit (`.csv`), Blooket (`.csv`) or Wayground (`.xlsx`).
+- **Export** to GimKit (`.csv`), Blooket (`.csv`), Wayground (`.xlsx`) or Kahoot (`.xlsx`).
 - **Accounts** with JWT access tokens and an `HttpOnly` refresh cookie; AI calls are rate-limited per
   user.
 

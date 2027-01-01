@@ -6,7 +6,7 @@ This file provides guidance to AI when working with code in this repository.
 
 The Angular (v22, standalone components) frontend for QuizTool. It lets a user build a table of
 question/answer vocabulary pairs (manually, via CSV import, or via AI generation), then export
-them as a CSV formatted for GimKit or Blooket import, or as an `.xlsx` for Wayground. The AI can also
+them as a CSV formatted for GimKit or Blooket import, or as an `.xlsx` for Wayground or Kahoot. The AI can also
 write a "Game" quiz, which is not exported anywhere: the app plays it itself, on a full-screen
 page that reads the player's gestures from the webcam (see [Gesture quiz](#gesture-quiz-play)), and a teacher
 can give that quiz to students as a link and watch their leaderboard (see [Giao bài](#giao-bài-assignments)). Auth (JWT access token + HttpOnly
@@ -127,7 +127,7 @@ Three ways to populate rows, all converging on `QuestionDefinition[]`:
      `gestureStages`, a toggle card per game (`GestureStageCard`, compact, numbered "Màn N" among the chosen ones) with at least one chosen, and `questionsPerStage`, 4–10; images are
      optional here. The two quiz controls are validated only for that platform, their limits and the sanitizers
      that read them back from the saved settings are `models/gesture-quiz-options.ts`, and `AiCsvService` sends
-     them only for GestureQuiz; for Gimkit, Blooket and Wayground the optional `questionCount`, 10–50, empty
+     them only for GestureQuiz; for Gimkit, Blooket, Wayground and Kahoot the optional `questionCount`, 10–50, empty
      ("Tự động") for the server's size, see [Quiz size](../AGENTS.md#quiz-size), its limits and sanitizer in
      `models/quiz-size.ts`; the form defaults to HSK 3.0) → the job's CSV
      has no header rows → on "Tải file" (or, for Wayground, "Tiện ích tự publish") `AiJobs.exportJob(job, publish)` passes it to
@@ -188,7 +188,7 @@ server's `MaxLessons`): the AI makes one quiz of all of them (see
 the table's single "Bài" filter matches a job that has that lesson among its own.
 
 Export: `exportFile()` validates the form, then `FileExportService` dispatches to `GimkitCsvBuilder`,
-`BlooketCsvBuilder`, or `WaygroundCsvBuilder` (all extend `CsvBuilderBase`, selected by the
+`BlooketCsvBuilder`, `WaygroundCsvBuilder`, or `KahootCsvBuilder` (Blooket's rows under Kahoot's header; all extend `CsvBuilderBase`, selected by the
 `exportType` form control, `ExportType` enum) based on the target platform's required CSV shape. A fourth,
 `GestureQuizCsvBuilder` (`services/gesture-quiz-csv-builder.ts`), serves only the AI's Game output: it
 carries the header (`GESTURE_QUIZ_COLUMNS`) for `buildFromCsvContent`, while its `buildFromRows` throws, because
@@ -197,7 +197,8 @@ GimKit/Blooket builders synthesize incorrect-answer distractors by randomly samp
 answers via `Utils.getRandomItem`/`shuffle`, so a builder run needs at least a few rows or the "pick
 a distinct wrong answer" loop can spin/repeat. `Utils.escapeCsvField` handles quoting for the
 generated CSV (not the same code path as the import parser). `FileExportService.buildFile` then
-picks the output format per platform: GimKit/Blooket/Game download as `.csv` directly; Wayground is
+picks the output format per platform (Kahoot is an `.xlsx` from `buildKahootXlsx`, which keeps every text a text, and
+its `ExportedFile.tooLong` counts the questions Kahoot will refuse, for a warning): GimKit/Blooket/Game download as `.csv` directly; Wayground is
 converted to `.xlsx` via the `xlsx` package first (`FileExportService.buildXlsx`). Both export methods
 return an `ExportedFile` (`fileName`, plus the `xlsx` bytes for Wayground and the `csv` bytes for Gimkit) and take a
 `download` flag.

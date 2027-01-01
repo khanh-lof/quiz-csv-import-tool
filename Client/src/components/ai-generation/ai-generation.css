@@ -322,6 +322,18 @@
   gap: 8px;
 }
 
+/* As wide as their texts need, so that all six share one row and the Game options fit a laptop's screen. */
+@media (min-width: 1280px) {
+  .platforms {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .platforms .platform-tile {
+    flex: 1 1 auto;
+  }
+}
+
 .platform-tile {
   position: relative;
   display: grid;
@@ -398,7 +410,7 @@
   color: var(--qt-text-muted);
 }
 
-/* The quiz size under the platforms of Gimkit, Blooket and Wayground. */
+/* The quiz size under the platforms of Gimkit, Blooket, Wayground and Kahoot. */
 .question-count {
   display: flex;
   align-items: center;

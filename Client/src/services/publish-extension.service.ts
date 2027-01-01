@@ -52,7 +52,7 @@ export class PublishExtensionService {
     window.addEventListener('message', event => this.onMessage(event));
   }
 
-  // The platform the extension publishes this export type to, or null when it cannot (Blooket, the games).
+  // The platform the extension publishes this export type to, or null when it cannot (Blooket, Kahoot, the games).
   public static platformFor(exportType: ExportType | null | undefined): PublishPlatform | null {
     switch (exportType) {
       case ExportType.Wayground:

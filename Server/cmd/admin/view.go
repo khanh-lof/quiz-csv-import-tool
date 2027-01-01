@@ -137,7 +137,7 @@ func (a *app) templateFuncs() template.FuncMap {
 		"platform": platform,
 		"exportTypes": func() []string {
 			var names []string
-			for t := csvgen.GimKit; t <= csvgen.Radicals; t++ {
+			for t := csvgen.GimKit; t <= csvgen.Kahoot; t++ {
 				names = append(names, t.Name())
 			}
 			return names

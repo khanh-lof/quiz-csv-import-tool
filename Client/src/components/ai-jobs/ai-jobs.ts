@@ -37,6 +37,7 @@ import { httpFailure } from '../../models/http-failure';
 import { confirmDelete } from '../../services/confirm-delete';
 import { CsvImportService } from '../../services/csv-import.service';
 import { PendingImportService } from '../../services/pending-import.service';
+import { KAHOOT_COLUMNS } from '../../models/kahoot';
 import { FileExportService } from '../../services/file-export.service';
 import { PublishExtensionService } from '../../services/publish-extension.service';
 import { RadicalsPageService } from '../../services/radicals-page.service';
@@ -54,6 +55,7 @@ const CREATIVE_COLUMNS: Record<ExportType, string[]> = {
   [ExportType.GestureQuiz]: GESTURE_QUIZ_COLUMNS,
   // Never shown: a finished Radicals job is JSON, opened as a page rather than viewed as rows.
   [ExportType.Radicals]: [],
+  [ExportType.Kahoot]: KAHOOT_COLUMNS,
 };
 
 interface ResultTable {
@@ -282,6 +284,9 @@ export class AiJobs implements OnInit {
     } else if (exportType === ExportType.GestureQuiz) {
       this.notificationService.success(this.messages.get('ai.history.downloaded.title'),
         this.messages.get('ai.history.downloaded.body'));
+    } else if (exported.tooLong) {
+      this.notificationService.warning(this.messages.get('common.kahootTooLong.title', { count: exported.tooLong }),
+        this.messages.get('common.kahootTooLong.body'));
     }
   }
 

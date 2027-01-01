@@ -27,6 +27,8 @@ func creativeColumns(t ExportType) string {
 		return "Question,Correct Answer,Incorrect Answer 1,Incorrect Answer 2 (Optional),Incorrect Answer 3 (Optional)"
 	case Blooket:
 		return "Question #,Question Text,Answer 1,Answer 2,Answer 3,Answer 4,Time Limit (sec),Correct Answer(s)"
+	case Kahoot:
+		return "Question #,Question,Answer 1,Answer 2,Answer 3,Answer 4,Time limit (sec),Correct answer(s)"
 	case Wayground:
 		return "Question Text,Question Type,Option 1,Option 2,Option 3,Option 4,Option 5,Correct Answer,Time in seconds,Image Link,Answer explanation"
 	case GestureQuiz:

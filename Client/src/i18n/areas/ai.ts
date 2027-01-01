@@ -66,7 +66,7 @@ export const ai = {
     imagesTitle: 'Từ (%count% ảnh)',
     guideSteps: 'Chọn khoá học, bài (tối đa 5 bài một quiz) và nền tảng rồi gửi.',
     guideResult: 'Kết quả ở <b>AI › Lịch sử</b>.',
-    guideThere: 'Ở đó: <b>Tải file</b> để nhập vào Gimkit, Blooket, Wayground; Game thì <b>Chơi ngay</b> hoặc <b>Giao bài</b>.',
+    guideThere: 'Ở đó: <b>Tải file</b> để nhập vào Gimkit, Blooket, Wayground, Kahoot; Game thì <b>Chơi ngay</b> hoặc <b>Giao bài</b>.',
     guidePhotos: '<b>Ảnh</b>: chỉ dùng ở <b>%mode%</b> (ít nhất 1 ảnh). <b>AI tự nghĩ câu hỏi</b> lấy bài từ sách.',
     guideAssign: '<b>Giao bài</b>: gửi link cho học sinh, xem bảng xếp hạng ở <b>Bài đã giao</b>.',
     guideRadicals: '<b>Ghép bộ thủ</b>: <b>Sửa</b> để chỉnh pinyin, nghĩa do AI viết.',
